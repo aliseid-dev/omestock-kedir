@@ -1,5 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
+import { createBatchFromRestock } from "./batches";
 
 // Get all inventory data (products, warehouses, stores) for an organization
 export const getInventory = query({
@@ -531,6 +532,7 @@ export const recordWarehouseInbound = mutation({
     paymentMethod: v.optional(v.string()),
     bankProvider: v.optional(v.string()),
     supplierName: v.optional(v.string()),
+    recordedBy: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const warehouse = await ctx.db.get(args.warehouseId);
@@ -551,7 +553,7 @@ export const recordWarehouseInbound = mutation({
     const totalCost = args.items.reduce((acc, it) => acc + ((it.quantity || 0) * (it.costPerUnit || 0)), 0);
 
     try {
-      await ctx.db.insert("restocks", {
+      const restockId = await ctx.db.insert("restocks", {
         clientId: warehouse.clientId,
         destinationType: "warehouse",
         destinationId: warehouse._id,
@@ -566,9 +568,29 @@ export const recordWarehouseInbound = mutation({
         totalCost: totalCost > 0 ? totalCost : undefined,
         paymentMethod: args.paymentMethod || "Cash",
         supplierName: args.supplierName,
+        recordedBy: args.recordedBy,
         date: effectiveDate,
         createdAt: now,
       });
+
+      for (const it of args.items) {
+        if (it.quantity <= 0) continue;
+        await createBatchFromRestock(ctx, {
+          clientId: warehouse.clientId,
+          productId: it.productId,
+          productName: it.productName || "Product",
+          restockId,
+          locationType: "warehouse",
+          locationId: warehouse._id,
+          locationName: warehouse.name,
+          quantity: it.quantity,
+          costPerUnit: it.costPerUnit,
+          supplierName: args.supplierName,
+          recordedBy: args.recordedBy,
+          date: effectiveDate,
+          createdAt: now,
+        });
+      }
     } catch (rErr) {
       console.warn("Restock log insert warning:", rErr);
     }
@@ -592,6 +614,7 @@ export const recordDirectPurchase = mutation({
     paymentMethod: v.optional(v.string()),
     bankProvider: v.optional(v.string()),
     supplierName: v.optional(v.string()),
+    recordedBy: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const store = await ctx.db.get(args.storeId);
@@ -612,7 +635,7 @@ export const recordDirectPurchase = mutation({
     const totalCost = args.items.reduce((acc, it) => acc + ((it.quantity || 0) * (it.costPerUnit || 0)), 0);
 
     try {
-      await ctx.db.insert("restocks", {
+      const restockId = await ctx.db.insert("restocks", {
         clientId: store.clientId,
         destinationType: "store",
         destinationId: store._id,
@@ -627,9 +650,29 @@ export const recordDirectPurchase = mutation({
         totalCost: totalCost > 0 ? totalCost : undefined,
         paymentMethod: args.paymentMethod || "Cash",
         supplierName: args.supplierName,
+        recordedBy: args.recordedBy,
         date: effectiveDate,
         createdAt: now,
       });
+
+      for (const it of args.items) {
+        if (it.quantity <= 0) continue;
+        await createBatchFromRestock(ctx, {
+          clientId: store.clientId,
+          productId: it.productId,
+          productName: it.productName || "Product",
+          restockId,
+          locationType: "store",
+          locationId: store._id,
+          locationName: store.name,
+          quantity: it.quantity,
+          costPerUnit: it.costPerUnit,
+          supplierName: args.supplierName,
+          recordedBy: args.recordedBy,
+          date: effectiveDate,
+          createdAt: now,
+        });
+      }
     } catch (rErr) {
       console.warn("Restock log insert warning:", rErr);
     }

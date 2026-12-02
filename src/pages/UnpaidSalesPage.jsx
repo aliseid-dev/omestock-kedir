@@ -85,8 +85,8 @@ export function UnpaidSalesPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-            <ClockAlert className="w-5 h-5 sm:w-6 sm:h-6 text-amber-600" />
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink-primary flex items-center gap-2">
+            <ClockAlert className="w-5 h-5 sm:w-6 sm:h-6 text-status-warning-text" />
             Unpaid Sales
           </h1>
         </div>
@@ -94,25 +94,25 @@ export function UnpaidSalesPage() {
 
       {/* Summary KPI Banner */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-        <Card className="bg-amber-50/70 border-amber-200 shadow-2xs">
+        <Card className="bg-status-warning-bg border-border shadow-2xs">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">Total Outstanding Credit</p>
-              <p className="text-2xl sm:text-3xl font-extrabold text-amber-950 mt-1">{formatCurrency(totalOutstanding)}</p>
+              <p className="text-[11px] font-bold text-status-warning-text uppercase tracking-wider">Total Outstanding Credit</p>
+              <p className="text-2xl sm:text-3xl font-extrabold text-status-warning-text mt-1">{formatCurrency(totalOutstanding)}</p>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-lg">
-              <Banknote className="w-6 h-6 text-amber-700" />
+            <div className="w-12 h-12 rounded-2xl bg-status-warning-bg text-status-warning-text flex items-center justify-center font-bold text-lg">
+              <Banknote className="w-6 h-6 text-status-warning-text" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-slate-200 shadow-2xs">
+        <Card className="border-border shadow-2xs">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Pending Customers</p>
-              <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">{unpaidSales.length} Debtors</p>
+              <p className="text-[11px] font-bold text-ink-secondary uppercase tracking-wider">Pending Customers</p>
+              <p className="text-2xl sm:text-3xl font-extrabold text-ink-primary mt-1">{unpaidSales.length} Debtors</p>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center">
+            <div className="w-12 h-12 rounded-2xl bg-subtle text-ink-secondary flex items-center justify-center">
               <ClockAlert className="w-6 h-6" />
             </div>
           </CardContent>
@@ -121,28 +121,28 @@ export function UnpaidSalesPage() {
 
       {/* Search Input - Full Width on Mobile */}
       <div className="relative">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+        <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-3" />
         <input
           type="text"
           placeholder="Search customer name, phone, invoice..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full text-xs sm:text-sm pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 min-h-[44px]"
+          className="w-full text-xs sm:text-sm pl-10 pr-4 py-2.5 bg-surface border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/20 min-h-[44px]"
         />
       </div>
 
       {/* Mobile Card List (< md) */}
       <div className="md:hidden space-y-3">
         {filteredUnpaidSales.map((sale) => (
-          <Card key={sale.id} className="border-amber-200/90 shadow-2xs">
+          <Card key={sale.id} className="border-border shadow-2xs">
             <CardContent className="p-4 space-y-3">
               <div className="flex items-start justify-between">
                 <div>
-                  <span className="text-xs font-bold text-slate-400">{sale.invoiceNumber}</span>
-                  <h3 className="text-base font-extrabold text-slate-900 mt-0.5">{sale.customerName || 'Walk-in Customer'}</h3>
+                  <span className="text-xs font-bold text-ink-muted">{sale.invoiceNumber}</span>
+                  <h3 className="text-base font-extrabold text-ink-primary mt-0.5">{sale.customerName || 'Walk-in Customer'}</h3>
                 </div>
                 <div className="text-right">
-                  <div className="text-base font-extrabold text-amber-700">{formatCurrency(sale.totalAmount)}</div>
+                  <div className="text-base font-extrabold text-status-warning-text">{formatCurrency(sale.totalAmount)}</div>
                   <Badge variant="warning" className="text-[10px]">Unpaid Credit</Badge>
                 </div>
               </div>
@@ -151,7 +151,7 @@ export function UnpaidSalesPage() {
                 <div className="pt-1">
                   <a
                     href={`tel:${sale.customerPhone}`}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200 touch-manipulation active:scale-95"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-status-success-bg text-status-success-text text-xs font-bold border border-border touch-manipulation active:scale-95"
                   >
                     <Phone className="w-3.5 h-3.5" />
                     <span>Call: {sale.customerPhone}</span>
@@ -159,7 +159,7 @@ export function UnpaidSalesPage() {
                 </div>
               )}
 
-              <div className="text-[11px] text-slate-500 pt-1 border-t border-slate-100 flex items-center justify-between">
+              <div className="text-[11px] text-ink-secondary pt-1 border-t border-border flex items-center justify-between">
                 <span>{sale.storeName} &bull; by {sale.salespersonName}</span>
                 <span>{formatDate(sale.timestamp)}</span>
               </div>
@@ -168,7 +168,7 @@ export function UnpaidSalesPage() {
                 variant="primary"
                 size="md"
                 onClick={() => setSelectedSaleToSettle(sale)}
-                className="w-full min-h-[44px] text-xs font-bold bg-emerald-600 hover:bg-emerald-700"
+                className="w-full min-h-[44px] text-xs font-bold bg-primary hover:bg-primary"
               >
                 <CheckCircle className="w-4 h-4 mr-1.5" />
                 <span>Settle Payment Now</span>
@@ -178,7 +178,7 @@ export function UnpaidSalesPage() {
         ))}
 
         {filteredUnpaidSales.length === 0 && (
-          <div className="text-center py-10 text-slate-400 text-xs bg-white rounded-2xl border border-slate-200 p-6">
+          <div className="text-center py-10 text-ink-muted text-xs bg-surface rounded-2xl border border-border p-6">
             {searchTerm ? 'No matching unpaid credit accounts found' : 'All clear! No unpaid credit sales pending.'}
           </div>
         )}
@@ -186,14 +186,14 @@ export function UnpaidSalesPage() {
 
       {/* Desktop Table View (Hidden on mobile) */}
       <Card className="hidden md:block">
-        <CardHeader className="py-3.5 px-6 border-b border-slate-100">
-          <CardTitle className="text-sm font-bold text-slate-900">
+        <CardHeader className="py-3.5 px-6 border-b border-border">
+          <CardTitle className="text-sm font-bold text-ink-primary">
             Open Credit Accounts ({filteredUnpaidSales.length})
           </CardTitle>
         </CardHeader>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50/80 text-slate-500 uppercase tracking-wider border-b border-slate-100">
+            <thead className="bg-subtle text-ink-secondary uppercase tracking-wider border-b border-border">
               <tr>
                 <th className="px-6 py-3 font-medium">Invoice</th>
                 <th className="px-4 py-3 font-medium">Customer / Debtor</th>
@@ -203,17 +203,17 @@ export function UnpaidSalesPage() {
                 <th className="px-6 py-3 font-medium text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
+            <tbody className="divide-y divide-border text-ink-secondary">
               {filteredUnpaidSales.map((sale) => (
-                <tr key={sale.id} className="hover:bg-slate-50/60 transition-colors">
-                  <td className="px-6 py-3.5 font-bold text-slate-900">
+                <tr key={sale.id} className="hover:bg-subtle transition-colors">
+                  <td className="px-6 py-3.5 font-bold text-ink-primary">
                     {sale.invoiceNumber}
-                    <div className="text-[10px] text-amber-700 font-normal">Credit Sale</div>
+                    <div className="text-[10px] text-status-warning-text font-normal">Credit Sale</div>
                   </td>
                   <td className="px-4 py-3.5">
-                    <div className="font-bold text-slate-900">{sale.customerName || 'Unknown Customer'}</div>
+                    <div className="font-bold text-ink-primary">{sale.customerName || 'Unknown Customer'}</div>
                     {sale.customerPhone && (
-                      <a href={`tel:${sale.customerPhone}`} className="text-[11px] text-emerald-700 hover:underline flex items-center gap-1 mt-0.5">
+                      <a href={`tel:${sale.customerPhone}`} className="text-[11px] text-status-success-text hover:underline flex items-center gap-1 mt-0.5">
                         <Phone className="w-3 h-3" />
                         <span>{sale.customerPhone}</span>
                       </a>
@@ -221,12 +221,12 @@ export function UnpaidSalesPage() {
                   </td>
                   <td className="px-4 py-3.5">
                     <div>{sale.storeName}</div>
-                    <div className="text-[10px] text-slate-400">Sold by {sale.salespersonName}</div>
+                    <div className="text-[10px] text-ink-muted">Sold by {sale.salespersonName}</div>
                   </td>
-                  <td className="px-4 py-3.5 text-slate-500">
+                  <td className="px-4 py-3.5 text-ink-secondary">
                     {formatDate(sale.timestamp)}
                   </td>
-                  <td className="px-4 py-3.5 text-right font-extrabold text-amber-700 text-sm">
+                  <td className="px-4 py-3.5 text-right font-extrabold text-status-warning-text text-sm">
                     {formatCurrency(sale.totalAmount)}
                   </td>
                   <td className="px-6 py-3.5 text-right">
@@ -234,7 +234,7 @@ export function UnpaidSalesPage() {
                       size="sm"
                       variant="primary"
                       onClick={() => setSelectedSaleToSettle(sale)}
-                      className="text-xs bg-emerald-600 hover:bg-emerald-700 min-h-[36px]"
+                      className="text-xs bg-primary hover:bg-primary min-h-[36px]"
                     >
                       <CheckCircle className="w-3.5 h-3.5 mr-1" />
                       <span>Settle Payment</span>
@@ -244,7 +244,7 @@ export function UnpaidSalesPage() {
               ))}
               {filteredUnpaidSales.length === 0 && (
                 <tr>
-                  <td colSpan="6" className="text-center py-10 text-slate-400">
+                  <td colSpan="6" className="text-center py-10 text-ink-muted">
                     {searchTerm ? 'No matching unpaid credit sales found' : 'All clear! No unpaid credit sales pending.'}
                   </td>
                 </tr>
@@ -262,19 +262,19 @@ export function UnpaidSalesPage() {
           title={`Settle ${selectedSaleToSettle.invoiceNumber}`}
         >
           <form onSubmit={handleSettleSubmit} className="space-y-4 text-xs">
-            <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
+            <div className="p-3.5 bg-subtle rounded-2xl border border-border">
               <div className="flex justify-between py-1">
-                <span className="text-slate-500">Customer:</span>
-                <span className="font-bold text-slate-900">{selectedSaleToSettle.customerName}</span>
+                <span className="text-ink-secondary">Customer:</span>
+                <span className="font-bold text-ink-primary">{selectedSaleToSettle.customerName}</span>
               </div>
-              <div className="flex justify-between py-1 border-t border-slate-200/80 mt-1 pt-1.5">
-                <span className="text-slate-500">Amount Due:</span>
-                <span className="font-extrabold text-slate-900 text-base">{formatCurrency(selectedSaleToSettle.totalAmount)}</span>
+              <div className="flex justify-between py-1 border-t border-border mt-1 pt-1.5">
+                <span className="text-ink-secondary">Amount Due:</span>
+                <span className="font-extrabold text-ink-primary text-base">{formatCurrency(selectedSaleToSettle.totalAmount)}</span>
               </div>
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-2">
+              <label className="block font-bold text-ink-secondary mb-2">
                 Received Settlement Via:
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -285,8 +285,8 @@ export function UnpaidSalesPage() {
                     onClick={() => setSettleMethod(method)}
                     className={`p-3 rounded-xl border font-bold text-xs text-center transition-all touch-manipulation min-h-[44px] ${
                       settleMethod === method
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-surface text-ink-secondary border-border hover:bg-subtle'
                     }`}
                   >
                     {method}
@@ -296,12 +296,12 @@ export function UnpaidSalesPage() {
             </div>
 
             {settleMethod === 'Banking' && (
-              <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl space-y-2">
-                <label className="block text-[11px] font-bold text-blue-900">Received in Bank / Digital Wallet:</label>
+              <div className="p-3 bg-subtle border border-border rounded-xl space-y-2">
+                <label className="block text-[11px] font-bold text-ink-primary">Received in Bank / Digital Wallet:</label>
                 <select
                   value={settleBank}
                   onChange={(e) => setSettleBank(e.target.value)}
-                  className="w-full p-2 bg-white border border-blue-300 rounded-lg text-xs font-semibold"
+                  className="w-full p-2 bg-surface border border-border rounded-lg text-xs font-semibold"
                 >
                   {ETHIOPIAN_PAYMENT_PROVIDERS.map(b => (
                     <option key={b.id} value={b.id}>{b.name}</option>

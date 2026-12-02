@@ -445,3 +445,25 @@ export const wipeEntireDatabase = mutation({
     return { success: true, message: "Entire database cleared successfully." };
   },
 });
+
+// User updates their own personal display name
+export const updateMyProfile = mutation({
+  args: {
+    userId: v.string(),
+    name: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const trimmed = args.name.trim();
+    if (!trimmed) throw new Error("Display name cannot be blank");
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_userId", (q) => q.eq("userId", args.userId))
+      .first();
+
+    if (!user) throw new Error("User profile not found");
+
+    await ctx.db.patch(user._id, { name: trimmed });
+    return await ctx.db.get(user._id);
+  },
+});

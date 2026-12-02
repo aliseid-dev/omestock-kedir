@@ -84,6 +84,17 @@ export default defineSchema({
         quantity: v.number(),
         price: v.number(),
         costPrice: v.optional(v.number()),
+        totalCost: v.optional(v.number()),
+        costStatus: v.optional(v.union(v.literal("priced"), v.literal("incomplete"))),
+        costAllocations: v.optional(
+          v.array(
+            v.object({
+              batchId: v.string(),
+              quantity: v.number(),
+              costPerUnit: v.optional(v.number()),
+            })
+          )
+        ),
         subtotal: v.number(),
       })
     ),
@@ -94,6 +105,7 @@ export default defineSchema({
     bankRef: v.optional(v.string()),
     customerName: v.optional(v.string()),
     customerPhone: v.optional(v.string()),
+    customerTin: v.optional(v.string()),
     staffId: v.string(),
     staffName: v.string(),
     commission: v.number(),
@@ -241,4 +253,27 @@ export default defineSchema({
     date: v.string(), // YYYY-MM-DD
     createdAt: v.string(),
   }).index("by_clientId", ["clientId"]),
+
+  // FIFO Inventory Cost Batches (Tracks exact remaining qty & purchase price per restock)
+  stockBatches: defineTable({
+    clientId: v.id("clients"),
+    productId: v.string(),
+    productName: v.string(),
+    productCode: v.optional(v.string()),
+    restockId: v.optional(v.string()),
+    locationType: v.optional(v.string()), // "warehouse" | "store"
+    locationId: v.optional(v.string()),
+    locationName: v.optional(v.string()),
+    initialQty: v.number(),
+    remainingQty: v.number(),
+    costPerUnit: v.optional(v.number()),
+    costStatus: v.union(v.literal("priced"), v.literal("pending_cost")),
+    supplierName: v.optional(v.string()),
+    recordedBy: v.optional(v.string()),
+    date: v.string(), // YYYY-MM-DD
+    createdAt: v.string(),
+  })
+    .index("by_clientId", ["clientId"])
+    .index("by_clientId_productId", ["clientId", "productId"])
+    .index("by_clientId_costStatus", ["clientId", "costStatus"]),
 });

@@ -5,26 +5,26 @@
 
 .dashboard-page {
   /* ============ DESIGN TOKENS ============ */
-  --bg: #f4f7fc;
-  --card: #ffffff;
-  --primary: #059669;
-  --primary-soft: #ecfdf5;
-  --success: #059669;
-  --success-deep: #047857;
-  --success-soft: #ecfdf5;
-  --warn: #d97706;
-  --warn-deep: #b2501a;
-  --warn-soft: #fdf1e3;
-  --violet: #0d9488;
-  --sky: #0284c7;
-  --text: #0b1c2f;
-  --muted: #5b6e8c;
-  --border: #e9eef4;
-  --track: #eef2f8;
+  --bg: var(--bg-subtle);
+  --card: var(--bg-surface);
+  --primary: var(--status-success-text);
+  --primary-soft: var(--status-success-bg);
+  --success: var(--status-success-text);
+  --success-deep: var(--status-success-text);
+  --success-soft: var(--status-success-bg);
+  --warn: var(--status-warning-text);
+  --warn-deep: var(--status-warning-text);
+  --warn-soft: var(--status-warning-bg);
+  --violet: var(--accent);
+  --sky: var(--accent);
+  --text: var(--text-primary);
+  --muted: var(--text-secondary);
+  --border: var(--border);
+  --track: var(--bg-subtle);
   --radius: 26px;
   --radius-sm: 16px;
-  --shadow: 0 1px 2px rgba(11, 28, 47, 0.04), 0 14px 30px -22px rgba(11, 28, 47, 0.45);
-  --shadow-lift: 0 2px 8px rgba(11, 28, 47, 0.06), 0 26px 46px -26px rgba(5, 150, 105, 0.35);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 14px 30px -22px rgba(0, 0, 0, 0.12);
+  --shadow-lift: 0 2px 8px rgba(0, 0, 0, 0.12), 0 26px 46px -26px rgba(0, 0, 0, 0.12);
 
   max-width: 1380px;
   margin: 0 auto;
@@ -54,12 +54,12 @@
   width: 52px;
   height: 52px;
   border-radius: 17px;
-  background: linear-gradient(150deg, #10b981, #059669 55%, #047857);
-  color: #fff;
+  background: linear-gradient(150deg, var(--status-success-text), var(--status-success-text) 55%, var(--status-success-text));
+  color: var(--bg-surface);
   display: grid;
   place-items: center;
   font-size: 20px;
-  box-shadow: 0 10px 22px -10px rgba(5, 150, 105, 0.55);
+  box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.12);
   flex-shrink: 0;
 }
 .dashboard-page .brand h1 {
@@ -85,14 +85,14 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #fff;
+  background: var(--bg-surface);
   border: 1px solid var(--border);
   padding: 9px 15px;
   border-radius: 999px;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--muted);
-  box-shadow: 0 1px 2px rgba(11, 28, 47, 0.03);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 .dashboard-page .chip i,
 .dashboard-page .chip svg {
@@ -107,8 +107,8 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: linear-gradient(140deg, #34d399, #059669);
-  color: #fff;
+  background: linear-gradient(140deg, var(--status-success-text), var(--status-success-text));
+  color: var(--bg-surface);
   font-size: 11px;
   font-weight: 700;
   display: grid;
@@ -155,6 +155,31 @@
 
 .dashboard-page .muted {
   color: var(--muted);
+}
+
+/* ============ TOP FOCUS ROW (INVENTORY VALUE & PROFIT) ============ */
+.dashboard-page .focus-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.dashboard-page .focus-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 26px 28px;
+}
+.dashboard-page .focus-value {
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+.dashboard-page .kpi-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
 }
 
 /* ============ KPI ROW ============ */
@@ -241,8 +266,8 @@
   color: var(--success-deep);
 }
 .dashboard-page .trend.down {
-  background: #fdecec;
-  color: #b42318;
+  background: var(--status-danger-bg);
+  color: var(--status-danger-text);
 }
 
 .dashboard-page .sparkline {
@@ -268,7 +293,7 @@
 }
 .dashboard-page .kpi-clickable:hover {
   border-color: #a7f3d0;
-  box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.07), var(--shadow-lift);
+  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.12), var(--shadow-lift);
 }
 .dashboard-page .kpi-clickable .kpi-foot i,
 .dashboard-page .kpi-clickable .kpi-foot svg {
@@ -412,9 +437,9 @@
   background: #e8f0ff;
 }
 .dashboard-page .pill.active {
-  background: #fff;
+  background: var(--bg-surface);
   color: var(--primary);
-  box-shadow: 0 1px 4px rgba(11, 28, 47, 0.13);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
 }
 .dashboard-page .pills.sm .pill {
   padding: 4px 11px;
@@ -423,7 +448,7 @@
 
 .dashboard-page .pill-btn {
   border: 1px solid #d8e3f5;
-  background: #fff;
+  background: var(--bg-surface);
   color: var(--primary);
   font-size: 11.5px;
   font-weight: 700;
@@ -436,14 +461,14 @@
 .dashboard-page .pill-btn:hover {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
+  color: var(--bg-surface);
   transform: translateY(-1px);
 }
 
 .dashboard-page .btn-solid {
   border: 1px solid transparent;
   background: var(--primary);
-  color: #fff;
+  color: var(--bg-surface);
   font-size: 12px;
   font-weight: 700;
   padding: 9px 16px;
@@ -455,9 +480,9 @@
   gap: 7px;
 }
 .dashboard-page .btn-solid:hover {
-  background: #047857;
+  background: var(--status-success-text);
   transform: translateY(-1px);
-  box-shadow: 0 10px 20px -10px rgba(5, 150, 105, 0.6);
+  box-shadow: 0 10px 20px -10px rgba(0, 0, 0, 0.12);
 }
 
 .dashboard-page .ghost-btn {
@@ -526,7 +551,7 @@
   flex: none;
 }
 .dashboard-page .mini-price.miss {
-  color: #b42318;
+  color: var(--status-danger-text);
 }
 
 /* ============ MAIN GRID ============ */
@@ -546,7 +571,7 @@
 }
 .dashboard-page .sales-card:hover {
   border-color: #a7f3d0;
-  box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.08), var(--shadow-lift);
+  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.12), var(--shadow-lift);
 }
 .dashboard-page .sales-card .pills {
   cursor: default;
@@ -579,7 +604,7 @@
 }
 .dashboard-page .sales-card:hover .open-hint {
   background: var(--primary);
-  color: #fff;
+  color: var(--bg-surface);
 }
 
 .dashboard-page .bars {
@@ -607,12 +632,12 @@
   width: 100%;
   max-width: 46px;
   border-radius: 10px 10px 6px 6px;
-  background: linear-gradient(180deg, #a7f3d0, #dcfce7);
+  background: linear-gradient(180deg, #a7f3d0, var(--status-success-bg));
   position: relative;
   transition: background 0.2s, transform 0.2s;
 }
 .dashboard-page .bar.hi {
-  background: linear-gradient(180deg, #059669, #34d399);
+  background: linear-gradient(180deg, var(--status-success-text), var(--status-success-text));
 }
 .dashboard-page .bar::after {
   content: attr(data-val);
@@ -621,7 +646,7 @@
   left: 50%;
   transform: translateX(-50%) translateY(4px);
   background: var(--text);
-  color: #fff;
+  color: var(--bg-surface);
   font-size: 10.5px;
   font-weight: 700;
   padding: 3px 8px;
@@ -634,7 +659,7 @@
 }
 .dashboard-page .bar-col:hover .bar {
   transform: translateY(-3px);
-  background: linear-gradient(180deg, #059669, #6ee7b7);
+  background: linear-gradient(180deg, var(--status-success-text), #6ee7b7);
 }
 .dashboard-page .bar-col:hover .bar::after {
   opacity: 1;
@@ -665,8 +690,8 @@
   flex: none;
 }
 .dashboard-page .donut {
-  width: 138px;
-  height: 138px;
+  width: 152px;
+  height: 152px;
   border-radius: 50%;
   position: relative;
   display: grid;
@@ -675,25 +700,30 @@
 .dashboard-page .donut::before {
   content: "";
   position: absolute;
-  inset: 21px;
+  inset: 17px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: inset 0 0 0 1px #f4f7fc;
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--bg-subtle);
 }
 .dashboard-page .donut-hole {
   position: relative;
   z-index: 1;
   text-align: center;
-  line-height: 1.1;
+  line-height: 1.15;
+  max-width: 102px;
+  padding: 0 4px;
 }
 .dashboard-page .donut-hole strong {
   display: block;
-  font-size: 16.5px;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
+  word-break: break-word;
 }
 .dashboard-page .donut-hole span {
-  font-size: 9.5px;
+  display: block;
+  margin-top: 2px;
+  font-size: 9px;
   font-weight: 700;
   color: var(--muted);
   text-transform: uppercase;
@@ -703,9 +733,9 @@
 .dashboard-page .legend {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
   flex: 1;
-  min-width: 180px;
+  min-width: 190px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -713,8 +743,12 @@
 .dashboard-page .legend li {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   font-size: 12.5px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
 }
 .dashboard-page .dot {
   width: 9px;
@@ -751,8 +785,8 @@
   display: flex;
   align-items: center;
   gap: 20px;
-  background: linear-gradient(135deg, #f8fafc, #f1f5f9);
-  border: 1px solid #e2e8f0;
+  background: linear-gradient(135deg, var(--bg-app), var(--bg-subtle));
+  border: 1px solid var(--border);
   border-radius: 20px;
   padding: 18px;
   flex-wrap: wrap;
@@ -797,7 +831,7 @@
 }
 .dashboard-page .restock-card:hover {
   border-color: #a7f3d0;
-  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.08), var(--shadow-lift);
+  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.12), var(--shadow-lift);
 }
 .dashboard-page .restock-card .pills {
   cursor: default;
@@ -823,7 +857,7 @@
 .dashboard-page .restock-stat-val {
   font-size: 16px;
   font-weight: 800;
-  color: #0f172a;
+  color: var(--text-primary);
 }
 .dashboard-page .restock-stat-lbl {
   font-size: 11px;
@@ -837,8 +871,8 @@
   margin-top: 4px;
 }
 .dashboard-page .restock-item-chip {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-app);
+  border: 1px solid var(--border);
   border-radius: 16px;
   padding: 12px 14px;
   display: flex;
@@ -858,7 +892,7 @@
 }
 .dashboard-page .restock-chip-name {
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary);
   font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
@@ -866,7 +900,7 @@
 }
 .dashboard-page .restock-chip-meta {
   font-size: 11px;
-  color: #64748b;
+  color: var(--text-secondary);
   margin-top: 3px;
   display: flex;
   align-items: center;
@@ -875,8 +909,8 @@
 }
 .dashboard-page .qpill.green,
 .dashboard-modal .qpill.green {
-  background: #dcfce7;
-  color: #15803d;
+  background: var(--status-success-bg);
+  color: var(--status-success-text);
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 999px;
@@ -887,12 +921,12 @@
   white-space: nowrap;
 }
 .dashboard-page .open-hint.green {
-  background: #ecfdf5;
-  color: #059669;
+  background: var(--status-success-bg);
+  color: var(--status-success-text);
 }
 .dashboard-page .restock-card:hover .open-hint.green {
-  background: #059669;
-  color: #fff;
+  background: var(--status-success-text);
+  color: var(--bg-surface);
 }
 
 /* ============ REQUIRED PURCHASE PRICE SECTION ============ */
@@ -970,10 +1004,10 @@
   color: var(--warn-deep);
 }
 .dashboard-page .req-price b.bad {
-  color: #b42318;
+  color: var(--status-danger-text);
 }
 .dashboard-page .req-card .btn-solid {
-  background: #b45309;
+  background: var(--status-warning-text);
   padding: 8px 13px;
   font-size: 11.5px;
 }
@@ -991,7 +1025,7 @@
   align-items: center;
   justify-content: center;
   padding: 26px;
-  background: rgba(11, 28, 47, 0.46);
+  background: var(--backdrop);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   opacity: 0;
@@ -1005,13 +1039,13 @@
 }
 
 .dashboard-modal {
-  background: #fff;
+  background: var(--bg-surface);
   border-radius: 26px;
   width: min(600px, 100%);
   padding: 28px 30px 26px;
   position: relative;
   margin: auto;
-  box-shadow: 0 40px 80px -30px rgba(11, 28, 47, 0.6);
+  box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.12);
   transform: translateY(16px) scale(0.98);
   transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
@@ -1021,6 +1055,10 @@
 .dashboard-modal.wide {
   width: min(720px, 100%);
 }
+.dashboard-modal.wide-lg {
+  width: min(1140px, 96vw) !important;
+  max-width: 1140px !important;
+}
 
 .dashboard-modal-x {
   position: absolute;
@@ -1029,9 +1067,9 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: 1px solid #e9eef4;
-  background: #fff;
-  color: #5b6e8c;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
   cursor: pointer;
   display: grid;
   place-items: center;
@@ -1040,7 +1078,7 @@
 }
 .dashboard-modal-x:hover {
   background: #f2f6fc;
-  color: #0b1c2f;
+  color: var(--text-primary);
   transform: rotate(90deg);
 }
 
@@ -1049,11 +1087,11 @@
   font-weight: 800;
   letter-spacing: -0.03em;
   margin: 0 0 5px;
-  color: #0b1c2f;
+  color: var(--text-primary);
 }
 .dashboard-modal .modal-sub {
   font-size: 12.5px;
-  color: #5b6e8c;
+  color: var(--text-secondary);
   font-weight: 500;
   margin: 0 0 20px;
 }
@@ -1066,14 +1104,14 @@
 }
 .dashboard-modal .stat-tile {
   background: #f8fbff;
-  border: 1px solid #e9eef4;
+  border: 1px solid var(--border);
   border-radius: 16px;
   padding: 13px 14px;
 }
 .dashboard-modal .stat-tile .st-lbl {
   font-size: 10.5px;
   font-weight: 700;
-  color: #5b6e8c;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -1082,10 +1120,10 @@
   font-weight: 800;
   letter-spacing: -0.03em;
   margin-top: 4px;
-  color: #0b1c2f;
+  color: var(--text-primary);
 }
 .dashboard-modal .stat-tile.warn .st-val {
-  color: #b2501a;
+  color: var(--status-warning-text);
 }
 .dashboard-modal .stat-tile.ok .st-val {
   color: #0a6e3b;
@@ -1104,7 +1142,7 @@
 /* table */
 .dashboard-modal .table-wrap {
   overflow-x: auto;
-  border: 1px solid #e9eef4;
+  border: 1px solid var(--border);
   border-radius: 16px;
 }
 .dashboard-modal .tbl {
@@ -1119,20 +1157,20 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #5b6e8c;
+  color: var(--text-secondary);
   padding: 12px 14px;
-  border-bottom: 1px solid #e9eef4;
+  border-bottom: 1px solid var(--border);
   background: #fafcff;
   white-space: nowrap;
 }
 .dashboard-modal .tbl td {
   padding: 11px 14px;
-  border-bottom: 1px solid #f3f7fc;
+  border-bottom: 1px solid var(--bg-subtle);
   font-weight: 500;
-  color: #0b1c2f;
+  color: var(--text-primary);
 }
 .dashboard-modal .tbl tbody tr:last-child td {
-  border-bottom: 1px solid #e9eef4;
+  border-bottom: 1px solid var(--border);
 }
 .dashboard-modal .tbl tbody tr:hover td {
   background: #fafcff;
@@ -1151,8 +1189,8 @@
 
 .dashboard-modal .tpill {
   display: inline-block;
-  background: #ecfdf5;
-  color: #059669;
+  background: var(--status-success-bg);
+  color: var(--status-success-text);
   font-size: 11.5px;
   font-weight: 700;
   padding: 4px 10px;
@@ -1161,8 +1199,8 @@
 }
 .dashboard-modal .qpill {
   display: inline-block;
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--status-success-bg);
+  color: var(--status-success-text);
   font-size: 11.5px;
   font-weight: 700;
   padding: 4px 10px;
@@ -1177,11 +1215,11 @@
   flex-wrap: wrap;
   margin-top: 16px;
   font-size: 12.5px;
-  color: #5b6e8c;
+  color: var(--text-secondary);
   font-weight: 600;
 }
 .dashboard-modal .modal-footer-line b {
-  color: #0b1c2f;
+  color: var(--text-primary);
   font-weight: 800;
 }
 
@@ -1200,28 +1238,28 @@
 .dashboard-modal .field label {
   font-size: 11.5px;
   font-weight: 700;
-  color: #5b6e8c;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 .dashboard-modal .field input,
 .dashboard-modal .field select {
-  border: 1px solid #e9eef4;
+  border: 1px solid var(--border);
   border-radius: 13px;
   padding: 11px 14px;
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
-  color: #0b1c2f;
+  color: var(--text-primary);
   background: #fbfdff;
   transition: 0.18s;
 }
 .dashboard-modal .field input:focus,
 .dashboard-modal .field select:focus {
   outline: none;
-  border-color: #059669;
-  background: #fff;
-  box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.12);
+  border-color: var(--status-success-text);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.12);
 }
 
 .dashboard-modal .modal-actions {
@@ -1231,9 +1269,9 @@
   margin-top: 10px;
 }
 .dashboard-modal .btn-ghost {
-  border: 1px solid #e9eef4;
-  background: #fff;
-  color: #5b6e8c;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
   font-size: 13px;
   font-weight: 700;
   padding: 11px 20px;
@@ -1242,13 +1280,13 @@
   transition: 0.18s;
 }
 .dashboard-modal .btn-ghost:hover {
-  background: #f4f7fc;
-  color: #0b1c2f;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
 }
 .dashboard-modal .btn-solid {
   border: 1px solid transparent;
-  background: #059669;
-  color: #fff;
+  background: var(--status-success-text);
+  color: var(--bg-surface);
   font-size: 13px;
   font-weight: 700;
   padding: 11px 22px;
@@ -1260,9 +1298,9 @@
   gap: 7px;
 }
 .dashboard-modal .btn-solid:hover {
-  background: #047857;
+  background: var(--status-success-text);
   transform: translateY(-1px);
-  box-shadow: 0 10px 20px -10px rgba(5, 150, 105, 0.6);
+  box-shadow: 0 10px 20px -10px rgba(0, 0, 0, 0.12);
 }
 
 /* ============ RESPONSIVE ============ */
@@ -1272,13 +1310,21 @@
   }
 }
 @media (max-width: 1120px) {
+  .dashboard-page .focus-grid,
   .dashboard-page .main-grid {
     grid-template-columns: 1fr;
   }
+  .dashboard-page .kpi-row-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 768px) {
-  .dashboard-page .kpi-row {
+  .dashboard-page .kpi-row,
+  .dashboard-page .kpi-row-3 {
     grid-template-columns: 1fr;
+  }
+  .dashboard-page .focus-value {
+    font-size: 30px;
   }
 }
 @media (max-width: 940px) {

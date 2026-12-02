@@ -1,5 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
+import { deductFifoBatches } from "./batches";
 
 // Get sales history for an organization
 export const getSales = query({
@@ -39,6 +40,7 @@ export const recordSale = mutation({
     bankRef: v.optional(v.string()),
     customerName: v.optional(v.string()),
     customerPhone: v.optional(v.string()),
+    customerTin: v.optional(v.string()),
     staffId: v.string(),
     staffName: v.string(),
     commission: v.number(),
@@ -60,19 +62,33 @@ export const recordSale = mutation({
     const now = new Date().toISOString();
     const invoiceNumber = `INV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
+    const enrichedItems = [];
+    for (const it of args.items) {
+      const fifo = await deductFifoBatches(ctx, {
+        clientId: args.clientId,
+        productId: it.productId,
+        quantity: it.quantity,
+      });
+
+      enrichedItems.push({
+        productId: it.productId,
+        productName: it.productName,
+        quantity: it.quantity,
+        price: it.price,
+        costPrice: fifo.costPrice ?? it.costPrice,
+        totalCost: fifo.totalCost,
+        costStatus: fifo.costStatus,
+        costAllocations: fifo.costAllocations,
+        subtotal: it.subtotal,
+      });
+    }
+
     const saleId = await ctx.db.insert("sales", {
       clientId: args.clientId,
       storeId: args.storeId,
       storeName: args.storeName || (location as any)?.name || "Store",
       receiptNumber: invoiceNumber,
-      items: args.items.map((it) => ({
-        productId: it.productId,
-        productName: it.productName,
-        quantity: it.quantity,
-        price: it.price,
-        costPrice: it.costPrice,
-        subtotal: it.subtotal,
-      })),
+      items: enrichedItems,
       total: args.total,
       paymentMethod: args.paymentMethod,
       paymentStatus: args.paymentMethod === "Credit" ? "Unpaid" : "Paid",
@@ -80,6 +96,7 @@ export const recordSale = mutation({
       bankRef: args.bankRef,
       customerName: args.customerName,
       customerPhone: args.customerPhone,
+      customerTin: args.customerTin,
       staffId: args.staffId,
       staffName: args.staffName,
       commission: args.commission,

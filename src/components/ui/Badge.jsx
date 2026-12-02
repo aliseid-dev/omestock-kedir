@@ -3,12 +3,13 @@ import { cn } from '../../lib/utils'
 
 export function Badge({ children, variant = 'default', className, ...props }) {
   const variants = {
-    default: 'bg-slate-100 text-slate-800 border-slate-200',
-    success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    warning: 'bg-amber-50 text-amber-700 border-amber-200',
-    danger: 'bg-rose-50 text-rose-700 border-rose-200',
-    info: 'bg-blue-50 text-blue-700 border-blue-200',
-    purple: 'bg-purple-50 text-purple-700 border-purple-200',
+    default: 'bg-subtle text-ink-secondary border-border',
+    success: 'bg-status-success-bg text-status-success-text border-transparent',
+    warning: 'bg-status-warning-bg text-status-warning-text border-transparent',
+    danger: 'bg-status-danger-bg text-status-danger-text border-transparent',
+    info: 'bg-subtle text-accent border-border',
+    purple: 'bg-subtle text-ink-primary border-border',
+    outline: 'bg-surface text-ink-secondary border-border',
   }
 
   return (

@@ -1,6 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { isOilInLiterProduct } from "./inventory";
+import { createBatchFromRestock } from "./batches";
 
 // Create a new transfer or direct purchase approval request
 export const createApprovalRequest = mutation({
@@ -449,7 +450,7 @@ export const approveRequest = mutation({
 
       try {
         const totalUnits = request.items.reduce((s, it) => s + (it.quantity || 0), 0);
-        await ctx.db.insert("restocks", {
+        const restockId = await ctx.db.insert("restocks", {
           clientId: request.clientId,
           destinationType: request.destinationLocationType || "store",
           destinationId: destination._id,
@@ -469,10 +470,30 @@ export const approveRequest = mutation({
           paymentMethod: request.paymentMethod || "Cash",
           supplierName: request.supplierName,
           notes: request.notes,
-          recordedBy: args.reviewerUserName || request.requestedByUserName,
+          recordedBy: request.requestedByUserName || args.reviewerUserName,
           date: now.split("T")[0],
           createdAt: now,
         });
+
+        for (const it of request.items) {
+          if ((it.quantity || 0) <= 0) continue;
+          await createBatchFromRestock(ctx, {
+            clientId: request.clientId,
+            productId: it.productId,
+            productName: it.productName,
+            productCode: it.productCode,
+            restockId,
+            locationType: request.destinationLocationType || "store",
+            locationId: destination._id,
+            locationName: destination.name,
+            quantity: it.quantity,
+            costPerUnit: it.costPerUnit,
+            supplierName: request.supplierName,
+            recordedBy: request.requestedByUserName || args.reviewerUserName,
+            date: now.split("T")[0],
+            createdAt: now,
+          });
+        }
       } catch (rErr) {
         console.warn("Restock log insert warning:", rErr);
       }

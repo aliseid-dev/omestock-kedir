@@ -10,6 +10,7 @@
 
 import type * as approvals from "../approvals.js";
 import type * as audit from "../audit.js";
+import type * as batches from "../batches.js";
 import type * as commissions from "../commissions.js";
 import type * as expenses from "../expenses.js";
 import type * as http from "../http.js";
@@ -28,6 +29,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   approvals: typeof approvals;
   audit: typeof audit;
+  batches: typeof batches;
   commissions: typeof commissions;
   expenses: typeof expenses;
   http: typeof http;

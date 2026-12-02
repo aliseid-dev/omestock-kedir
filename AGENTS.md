@@ -69,3 +69,14 @@ This project defines 4 specialized Antigravity subagents for testing, security a
     "Prompt": "Benchmark simultaneous sales transactions and inventory transfers across multiple stores to verify transaction latency and connection pooling stability."
   }
   ```
+
+---
+
+## Strict UI/UX Color System & Typography Rules (Locked)
+- **No Raw Hex Codes or Arbitrary Tailwind Color Utilities**: Never introduce hardcoded hex colors (`#...`), RGB values, or arbitrary Tailwind color classes (`bg-slate-*`, `text-gray-*`, `bg-indigo-*`, `bg-purple-*`, `bg-emerald-*`, `border-slate-*`, etc.) in components, pages, or stylesheets.
+- **Always Consume Semantic Tokens**:
+  - Surfaces & Borders: `bg-app` (`--bg-app`), `bg-surface` (`--bg-surface`), `bg-subtle` (`--bg-subtle`), `border-border` (`--border`) with `1px solid var(--border)` (avoid heavy drop shadows).
+  - Text Hierarchy: `text-ink-primary` (`--text-primary`), `text-ink-secondary` (`--text-secondary`), `text-ink-muted` (`--text-muted`).
+  - Actions: `bg-primary text-primary-foreground` (`--primary` / `--primary-foreground`) strictly for the primary action on a screen; secondary actions use `bg-surface border border-border text-ink-primary`; focus/links/selected filters use `accent` (`--accent`).
+  - Semantic Status Only: `bg-status-success-bg text-status-success-text`, `bg-status-warning-bg text-status-warning-text`, `bg-status-danger-bg text-status-danger-text` strictly for stock/payment/profit status badges and charts.
+- **Numeric Alignment**: Always apply `tabular-nums` (`font-variant-numeric: tabular-nums`) to prices, stock quantities, SKUs, and revenue metrics.

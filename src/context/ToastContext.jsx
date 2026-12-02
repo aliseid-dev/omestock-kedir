@@ -43,43 +43,43 @@ export function ToastProvider({ children }) {
         {toasts.map((t) => {
           const typeStyles = {
             success: {
-              border: 'border-emerald-200/90 shadow-emerald-500/10',
-              bg: 'bg-white/95 sm:bg-emerald-50/95',
-              iconBg: 'bg-emerald-100 text-emerald-700',
-              titleColor: 'text-slate-900 sm:text-emerald-950',
-              msgColor: 'text-slate-600 sm:text-emerald-800',
+              border: 'border-border shadow-emerald-500/10',
+              bg: 'bg-surface sm:bg-status-success-bg',
+              iconBg: 'bg-status-success-bg text-status-success-text',
+              titleColor: 'text-ink-primary sm:text-status-success-text',
+              msgColor: 'text-ink-secondary sm:text-status-success-text',
               icon: CheckCircle2,
             },
             error: {
-              border: 'border-rose-200/90 shadow-rose-500/10',
-              bg: 'bg-white/95 sm:bg-rose-50/95',
-              iconBg: 'bg-rose-100 text-rose-700',
-              titleColor: 'text-slate-900 sm:text-rose-950',
-              msgColor: 'text-slate-600 sm:text-rose-800',
+              border: 'border-border shadow-rose-500/10',
+              bg: 'bg-surface sm:bg-status-danger-bg',
+              iconBg: 'bg-status-danger-bg text-status-danger-text',
+              titleColor: 'text-ink-primary sm:text-status-danger-text',
+              msgColor: 'text-ink-secondary sm:text-status-danger-text',
               icon: AlertCircle,
             },
             warning: {
-              border: 'border-amber-200/90 shadow-amber-500/10',
-              bg: 'bg-white/95 sm:bg-amber-50/95',
-              iconBg: 'bg-amber-100 text-amber-700',
-              titleColor: 'text-slate-900 sm:text-amber-950',
-              msgColor: 'text-slate-600 sm:text-amber-800',
+              border: 'border-border shadow-amber-500/10',
+              bg: 'bg-surface sm:bg-status-warning-bg',
+              iconBg: 'bg-status-warning-bg text-status-warning-text',
+              titleColor: 'text-ink-primary sm:text-status-warning-text',
+              msgColor: 'text-ink-secondary sm:text-status-warning-text',
               icon: AlertTriangle,
             },
             info: {
-              border: 'border-blue-200/90 shadow-blue-500/10',
-              bg: 'bg-white/95 sm:bg-blue-50/95',
-              iconBg: 'bg-blue-100 text-blue-700',
-              titleColor: 'text-slate-900 sm:text-blue-950',
-              msgColor: 'text-slate-600 sm:text-blue-800',
+              border: 'border-border shadow-blue-500/10',
+              bg: 'bg-surface sm:bg-subtle',
+              iconBg: 'bg-subtle text-accent',
+              titleColor: 'text-ink-primary sm:text-ink-primary',
+              msgColor: 'text-ink-secondary sm:text-accent',
               icon: Info,
             },
           }[t.type] || {
-            border: 'border-slate-200/90',
-            bg: 'bg-white/95',
-            iconBg: 'bg-slate-100 text-slate-700',
-            titleColor: 'text-slate-900',
-            msgColor: 'text-slate-600',
+            border: 'border-border',
+            bg: 'bg-surface',
+            iconBg: 'bg-subtle text-ink-secondary',
+            titleColor: 'text-ink-primary',
+            msgColor: 'text-ink-secondary',
             icon: Info,
           }
 
@@ -107,7 +107,7 @@ export function ToastProvider({ children }) {
               <button
                 type="button"
                 onClick={() => dismissToast(t.id)}
-                className="text-slate-400 hover:text-slate-700 p-1 -mr-1 -mt-1 rounded-lg transition-colors cursor-pointer shrink-0"
+                className="text-ink-muted hover:text-ink-secondary p-1 -mr-1 -mt-1 rounded-lg transition-colors cursor-pointer shrink-0"
                 aria-label="Close notification"
               >
                 <X className="w-3.5 h-3.5" />

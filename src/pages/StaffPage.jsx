@@ -46,6 +46,7 @@ export function StaffPage() {
     commissionSettlements,
     getStaffCommissionStats,
     settleStaffCommission,
+    commissionsEnabled,
   } = useTenant()
   const { isOwner, currentUser } = useAuth()
   const { toast } = useToast()
@@ -82,12 +83,12 @@ export function StaffPage() {
   // Strict Owner Guard: If not owner, show Access Denied
   if (!isOwner) {
     return (
-      <div className="max-w-md mx-auto my-12 text-center space-y-4 p-6 sm:p-8 bg-white rounded-2xl border border-slate-200 shadow-xs">
-        <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+      <div className="max-w-md mx-auto my-12 text-center space-y-4 p-6 sm:p-8 bg-surface rounded-2xl border border-border shadow-xs">
+        <div className="w-12 h-12 rounded-full bg-status-danger-bg text-status-danger-text flex items-center justify-center mx-auto">
           <Lock className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-bold text-slate-900">Restricted Access</h2>
-        <p className="text-xs text-slate-500">
+        <h2 className="text-lg font-bold text-ink-primary">Restricted Access</h2>
+        <p className="text-xs text-ink-secondary">
           Staff management and commission adjustments are strictly restricted to Business Owners and Administrators. Please switch to an authorized account to manage staff.
         </p>
       </div>
@@ -281,25 +282,29 @@ export function StaffPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-            <Users className="w-5 h-5 sm:w-6 sm:h-6 text-slate-900" />
-            Staff & Commission Control
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink-primary flex items-center gap-2">
+            <Users className="w-5 h-5 sm:w-6 sm:h-6 text-ink-primary" />
+            {commissionsEnabled ? 'Staff & Commission Control' : 'Staff Management'}
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Manage sales team roles, store assignments, and settle accumulated staff sales commissions
+          <p className="text-xs text-ink-secondary mt-0.5">
+            {commissionsEnabled
+              ? 'Manage sales team roles, store assignments, and settle accumulated staff sales commissions'
+              : 'Manage sales team roles, store assignments, and staff access permissions'}
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setHistoryModalOpen(true)}
-            className="flex items-center gap-1.5 text-xs font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl"
-          >
-            <History className="w-3.5 h-3.5 text-slate-500" />
-            <span>Payout History ({commissionSettlements?.length || 0})</span>
-          </Button>
+          {commissionsEnabled && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setHistoryModalOpen(true)}
+              className="flex items-center gap-1.5 text-xs font-bold border-border hover:bg-subtle text-ink-secondary rounded-xl"
+            >
+              <History className="w-3.5 h-3.5 text-ink-secondary" />
+              <span>Payout History ({commissionSettlements?.length || 0})</span>
+            </Button>
+          )}
 
           <Button
             size="sm"
@@ -314,18 +319,19 @@ export function StaffPage() {
       </div>
 
       {/* Commission & Team Summary Cards */}
+      {commissionsEnabled && (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {/* Pending Payouts Card */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex items-center justify-between gap-2">
+        <div className="bg-surface rounded-2xl border border-border p-4 shadow-2xs flex items-center justify-between gap-2">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
               Pending Commissions
             </div>
-            <div className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
+            <div className="text-lg sm:text-xl font-extrabold text-ink-primary mt-1">
               {formatCurrency(totalUnsettledCommissions)}
             </div>
-            <div className="text-[11px] text-emerald-600 font-semibold mt-0.5 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <div className="text-[11px] text-status-success-text font-semibold mt-0.5 flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
               Awaiting owner settlement
             </div>
             {totalUnsettledCommissions > 0 && (
@@ -335,76 +341,77 @@ export function StaffPage() {
                   const staffToSettle = staffCommissionList.find(item => item.stats.unsettledAmount > 0)?.member
                   if (staffToSettle) handleOpenSettle(staffToSettle)
                 }}
-                className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black hover:bg-emerald-600 text-white text-xs font-bold shadow-2xs cursor-pointer transition-all active:scale-95"
+                className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary text-primary-foreground text-xs font-bold shadow-2xs cursor-pointer transition-all active:scale-95"
               >
                 <Wallet className="w-3.5 h-3.5" />
                 <span>Settle Commission Now</span>
               </button>
             )}
           </div>
-          <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-200/60 self-start">
+          <div className="w-11 h-11 rounded-xl bg-status-warning-bg text-status-warning-text flex items-center justify-center shrink-0 border border-border self-start">
             <Coins className="w-5 h-5" />
           </div>
         </div>
 
         {/* Settled History Card */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex items-center justify-between">
+        <div className="bg-surface rounded-2xl border border-border p-4 shadow-2xs flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
               Total Settled (Paid Out)
             </div>
-            <div className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
+            <div className="text-lg sm:text-xl font-extrabold text-ink-primary mt-1">
               {formatCurrency(totalSettledCommissions)}
             </div>
-            <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+            <div className="text-[11px] text-ink-secondary font-medium mt-0.5">
               Across {(commissionSettlements || []).length} past settlements
             </div>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center shrink-0 border border-purple-200/60">
+          <div className="w-11 h-11 rounded-xl bg-subtle text-ink-primary flex items-center justify-center shrink-0 border border-border">
             <Wallet className="w-5 h-5" />
           </div>
         </div>
 
         {/* Active Sales Staff Card */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex items-center justify-between">
+        <div className="bg-surface rounded-2xl border border-border p-4 shadow-2xs flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
               Active Sales Staff
             </div>
-            <div className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
+            <div className="text-lg sm:text-xl font-extrabold text-ink-primary mt-1">
               {salesStaffCount} Salespeople
             </div>
-            <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+            <div className="text-[11px] text-ink-secondary font-medium mt-0.5">
               {staff.length} total users in organization
             </div>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-200/60">
+          <div className="w-11 h-11 rounded-xl bg-subtle text-accent flex items-center justify-center shrink-0 border border-border">
             <Users className="w-5 h-5" />
           </div>
         </div>
       </div>
+      )}
 
     
 
       {/* Pending Approval Requests Section */}
       {pendingStaff.length > 0 && (
-        <div className="bg-white rounded-3xl border border-amber-200/90 shadow-xs overflow-hidden">
+        <div className="bg-surface rounded-3xl border border-border shadow-xs overflow-hidden">
           {/* Header Strip */}
-          <div className="bg-amber-500/10 px-4 sm:px-5 py-3 border-b border-amber-200/60 flex items-center justify-between">
+          <div className="bg-status-warning-text/10 px-4 sm:px-5 py-3 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-amber-500 text-white flex items-center justify-center">
+              <div className="w-6 h-6 rounded-lg bg-status-warning-text text-white flex items-center justify-center">
                 <Clock className="w-3.5 h-3.5" />
               </div>
-              <span className="text-xs font-black text-amber-950 uppercase tracking-wider">
+              <span className="text-xs font-black text-status-warning-text uppercase tracking-wider">
                 Pending Staff Approvals
               </span>
             </div>
-            <span className="text-[11px] font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300/60">
+            <span className="text-[11px] font-bold text-status-warning-text bg-status-warning-bg px-2.5 py-0.5 rounded-full border border-border">
               {pendingStaff.length} Awaiting Review
             </span>
           </div>
 
-          <div className="p-4 sm:p-5 space-y-4 divide-y divide-slate-100">
+          <div className="p-4 sm:p-5 space-y-4 divide-y divide-border">
             {pendingStaff.map((member, index) => {
               const selectedStoreId = assignedStores[member.id] || member.storeId || stores[0]?.id || ''
               const isProcessing = processingId === member.id
@@ -416,19 +423,19 @@ export function StaffPage() {
                 >
                   {/* Left: Staff Identity */}
                   <div className="flex items-start gap-3.5">
-                    <div className="w-11 h-11 rounded-2xl bg-black text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs border border-slate-800">
+                    <div className="w-11 h-11 rounded-2xl bg-primary text-primary-foreground font-black text-sm flex items-center justify-center shrink-0 shadow-xs border border-primary">
                       {member.name?.slice(0, 2).toUpperCase() || 'SP'}
                     </div>
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="text-sm font-extrabold text-slate-900 leading-snug">{member.name}</h4>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                          <Clock className="w-3 h-3 text-amber-600" />
+                        <h4 className="text-sm font-extrabold text-ink-primary leading-snug">{member.name}</h4>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-status-warning-text bg-status-warning-bg px-2 py-0.5 rounded-md border border-border">
+                          <Clock className="w-3 h-3 text-status-warning-text" />
                           Pending Approval
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 font-medium mt-0.5">{member.email}</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <p className="text-xs text-ink-secondary font-medium mt-0.5">{member.email}</p>
+                      <p className="text-[11px] text-ink-muted mt-0.5">
                         Registered: {member.createdAt ? new Date(member.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Recently'}
                       </p>
                     </div>
@@ -437,16 +444,16 @@ export function StaffPage() {
                   {/* Right: Store Assignment Tile & Action Buttons */}
                   <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto">
                     {/* Store Selector Tile */}
-                    <div className="flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex-1 sm:w-60 focus-within:border-emerald-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all">
-                      <Store className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <div className="flex items-center gap-2.5 bg-subtle border border-border rounded-xl px-3 py-2 flex-1 sm:w-60 focus-within:border-border focus-within:bg-surface focus-within:ring-2 focus-within:ring-accent/20 transition-all">
+                      <Store className="w-4 h-4 text-status-success-text shrink-0" />
                       <div className="flex-1 min-w-0">
-                        <label className="block text-[9px] font-extrabold uppercase tracking-wider text-slate-400 leading-none mb-1">
+                        <label className="block text-[9px] font-extrabold uppercase tracking-wider text-ink-muted leading-none mb-1">
                           Assign Store
                         </label>
                         <select
                           value={selectedStoreId}
                           onChange={(e) => setAssignedStores({ ...assignedStores, [member.id]: e.target.value })}
-                          className="w-full bg-transparent text-xs font-bold text-slate-900 focus:outline-none cursor-pointer truncate"
+                          className="w-full bg-transparent text-xs font-bold text-ink-primary focus:outline-none cursor-pointer truncate"
                         >
                           {stores.map(s => (
                             <option key={s.id} value={s.id}>
@@ -463,7 +470,7 @@ export function StaffPage() {
                         type="button"
                         disabled={isProcessing}
                         onClick={() => handleReject(member.id)}
-                        className="h-10 px-3.5 rounded-xl border border-rose-200 bg-rose-50/60 hover:bg-rose-100 text-rose-700 active:scale-95 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                        className="h-10 px-3.5 rounded-xl border border-border bg-status-danger-bg hover:bg-status-danger-bg text-status-danger-text active:scale-95 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                         title="Reject application"
                       >
                         <UserX className="w-4 h-4" />
@@ -474,7 +481,7 @@ export function StaffPage() {
                         type="button"
                         disabled={isProcessing}
                         onClick={() => handleApprove(member.id)}
-                        className="flex-1 sm:flex-initial h-10 px-4 rounded-xl bg-black hover:bg-emerald-600 active:scale-95 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                        className="flex-1 sm:flex-initial h-10 px-4 rounded-xl bg-primary hover:bg-primary active:scale-95 text-primary-foreground font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer disabled:opacity-50"
                       >
                         <UserCheck className="w-4 h-4" />
                         <span>{isProcessing ? 'Approving...' : 'Approve & Assign'}</span>
@@ -499,34 +506,34 @@ export function StaffPage() {
           return (
             <div
               key={member.id}
-              className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs space-y-2.5"
+              className="bg-surface border border-border rounded-2xl p-3.5 shadow-2xs space-y-2.5"
             >
               <div className="flex items-center justify-between gap-3">
                 {/* Left: Avatar + Info */}
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-slate-900 text-white font-black text-xs flex items-center justify-center shrink-0 uppercase shadow-2xs">
+                  <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground font-black text-xs flex items-center justify-center shrink-0 uppercase shadow-2xs">
                     {member.name ? member.name.slice(0, 2).toUpperCase() : 'ST'}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-900 truncate">{member.name}</h3>
+                      <h3 className="text-sm font-bold text-ink-primary truncate">{member.name}</h3>
                       {member.role === 'owner' ? (
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 shrink-0">
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-subtle text-ink-primary border border-border shrink-0">
                           👑 Owner
                         </span>
                       ) : member.role === 'admin' ? (
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-subtle text-ink-primary border border-border shrink-0">
                           ⚡ Admin
                         </span>
                       ) : (
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-subtle text-accent border border-border shrink-0">
                           👤 Salesperson
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-400 truncate mt-0.5">{member.email}</p>
-                    <div className="flex items-center gap-1 mt-1 text-[11px] text-slate-500 font-medium">
-                      <Store className="w-3 h-3 text-slate-400 shrink-0" />
+                    <p className="text-[11px] text-ink-muted truncate mt-0.5">{member.email}</p>
+                    <div className="flex items-center gap-1 mt-1 text-[11px] text-ink-secondary font-medium">
+                      <Store className="w-3 h-3 text-ink-muted shrink-0" />
                       <span className="truncate">{assignedStore ? assignedStore.name : 'All Locations'}</span>
                     </div>
                   </div>
@@ -538,14 +545,14 @@ export function StaffPage() {
                     <button
                       onClick={() => handleApprove(member.id)}
                       disabled={processingId === member.id}
-                      className="h-8 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs transition-all cursor-pointer"
+                      className="h-8 px-2.5 rounded-xl bg-primary hover:bg-primary text-primary-foreground font-bold text-[11px] flex items-center gap-1 shadow-2xs transition-all cursor-pointer"
                     >
                       <UserCheck className="w-3 h-3" />
                       <span>Approve</span>
                     </button>
                   ) : isRejected ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-xl border border-rose-200">
-                      <XCircle className="w-3 h-3 text-rose-500" /> Rejected
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-status-danger-text bg-status-danger-bg px-2.5 py-1 rounded-xl border border-border">
+                      <XCircle className="w-3 h-3 text-status-danger-text" /> Rejected
                     </span>
                   ) : member.role !== 'owner' ? (
                     <button
@@ -554,12 +561,12 @@ export function StaffPage() {
                       title="Toggle active status"
                     >
                       {member.active ? (
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1.5 rounded-xl border border-emerald-200 transition-colors">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-status-success-text bg-status-success-bg hover:bg-status-success-bg px-2.5 py-1.5 rounded-xl border border-border transition-colors">
+                          <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                           Active
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500 bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-xl border border-slate-200 transition-colors">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-ink-secondary bg-subtle hover:bg-subtle px-2.5 py-1.5 rounded-xl border border-border transition-colors">
                           <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
                           Disabled
                         </span>
@@ -569,7 +576,7 @@ export function StaffPage() {
 
                   <button
                     onClick={() => handleOpenEdit(member)}
-                    className="w-8 h-8 rounded-xl border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 flex items-center justify-center transition-all cursor-pointer shrink-0"
+                    className="w-8 h-8 rounded-xl border border-border text-ink-secondary hover:text-ink-primary hover:bg-subtle flex items-center justify-center transition-all cursor-pointer shrink-0"
                     title="Edit staff details"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
@@ -578,16 +585,16 @@ export function StaffPage() {
               </div>
 
               {/* Commission Row for Mobile Card */}
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div className="pt-2 border-t border-border flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span className="text-[11px] font-medium text-slate-500 shrink-0">Commission:</span>
+                  <Coins className="w-3.5 h-3.5 text-status-warning-text shrink-0" />
+                  <span className="text-[11px] font-medium text-ink-secondary shrink-0">Commission:</span>
                   {stats.unsettledAmount > 0 ? (
-                    <span className="font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200 text-xs truncate">
+                    <span className="font-extrabold text-status-success-text bg-status-success-bg px-2 py-0.5 rounded-lg border border-border text-xs truncate">
                       +{formatCurrency(stats.unsettledAmount)} Pending
                     </span>
                   ) : (
-                    <span className="text-[11px] font-semibold text-slate-400 italic">
+                    <span className="text-[11px] font-semibold text-ink-muted italic">
                       No commissions earned yet
                     </span>
                   )}
@@ -597,7 +604,7 @@ export function StaffPage() {
                   <button
                     type="button"
                     onClick={() => handleOpenSettle(member)}
-                    className="h-7 px-2.5 rounded-xl bg-black hover:bg-emerald-600 active:scale-95 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs transition-all cursor-pointer shrink-0"
+                    className="h-7 px-2.5 rounded-xl bg-primary hover:bg-primary active:scale-95 text-primary-foreground font-bold text-[11px] flex items-center gap-1 shadow-2xs transition-all cursor-pointer shrink-0"
                   >
                     <Wallet className="w-3 h-3" />
                     <span>Settle</span>
@@ -611,14 +618,14 @@ export function StaffPage() {
 
       {/* Desktop Table View (Hidden on mobile) */}
       <Card className="hidden md:block">
-        <CardHeader className="py-3.5 px-6 border-b border-slate-100">
-          <CardTitle className="text-sm font-bold text-slate-900">
+        <CardHeader className="py-3.5 px-6 border-b border-border">
+          <CardTitle className="text-sm font-bold text-ink-primary">
             Active Staff Directory ({staff.length})
           </CardTitle>
         </CardHeader>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50/80 text-slate-500 uppercase tracking-wider border-b border-slate-100">
+            <thead className="bg-subtle text-ink-secondary uppercase tracking-wider border-b border-border">
               <tr>
                 <th className="px-6 py-3 font-medium">Employee</th>
                 <th className="px-4 py-3 font-medium">Role</th>
@@ -628,7 +635,7 @@ export function StaffPage() {
                 <th className="px-6 py-3 font-medium text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
+            <tbody className="divide-y divide-border text-ink-secondary">
               {staff.map((member) => {
                 const assignedStore = stores.find(s => s.id === member.storeId)
                 const isPending = member.status === 'pending' || (member.role === 'salesperson' && member.active === false && member.status !== 'approved' && member.status !== 'rejected')
@@ -636,16 +643,16 @@ export function StaffPage() {
                 const stats = getStaffCommissionStats ? getStaffCommissionStats(member) : { unsettledAmount: 0, unsettledSales: [], settledAmount: 0, settlements: [], totalEarned: 0 }
 
                 return (
-                  <tr key={member.id} className="hover:bg-slate-50/60 transition-colors">
+                  <tr key={member.id} className="hover:bg-subtle transition-colors">
                     <td className="px-6 py-3.5">
-                      <div className="font-bold text-slate-900">{member.name}</div>
-                      <div className="text-[11px] text-slate-400">{member.email}</div>
+                      <div className="font-bold text-ink-primary">{member.name}</div>
+                      <div className="text-[11px] text-ink-muted">{member.email}</div>
                     </td>
                     <td className="px-4 py-3.5">
                       {member.role === 'owner' ? (
                         <Badge variant="purple">👑 Owner</Badge>
                       ) : member.role === 'admin' ? (
-                        <Badge className="bg-indigo-50 text-indigo-700 border-indigo-200">⚡ Admin</Badge>
+                        <Badge className="bg-subtle text-ink-primary border-border">⚡ Admin</Badge>
                       ) : (
                         <Badge variant="info">👤 Salesperson</Badge>
                       )}
@@ -657,17 +664,17 @@ export function StaffPage() {
                       {stats.unsettledAmount > 0 ? (
                         <div className="flex items-center gap-2.5">
                           <div>
-                            <div className="font-extrabold text-emerald-700 text-xs">
+                            <div className="font-extrabold text-status-success-text text-xs">
                               +{formatCurrency(stats.unsettledAmount)}
                             </div>
-                            <div className="text-[10px] text-slate-400 font-medium">
+                            <div className="text-[10px] text-ink-muted font-medium">
                               {stats.unsettledSales.length} {stats.unsettledSales.length === 1 ? 'sale' : 'sales'} pending
                             </div>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleOpenSettle(member)}
-                            className="px-2.5 py-1 bg-black hover:bg-emerald-600 text-white rounded-xl text-[11px] font-bold shadow-2xs transition-all cursor-pointer flex items-center gap-1 active:scale-95"
+                            className="px-2.5 py-1 bg-primary hover:bg-primary text-primary-foreground rounded-xl text-[11px] font-bold shadow-2xs transition-all cursor-pointer flex items-center gap-1 active:scale-95"
                           >
                             <Wallet className="w-3 h-3" />
                             <span>Settle</span>
@@ -675,11 +682,11 @@ export function StaffPage() {
                         </div>
                       ) : (
                         <div>
-                          <div className="text-slate-400 italic text-[11px] font-medium">
+                          <div className="text-ink-muted italic text-[11px] font-medium">
                             No commissions earned yet
                           </div>
                           {stats.settledAmount > 0 && (
-                            <div className="text-[10px] text-slate-400">
+                            <div className="text-[10px] text-ink-muted">
                               Total Paid: {formatCurrency(stats.settledAmount)}
                             </div>
                           )}
@@ -689,20 +696,20 @@ export function StaffPage() {
                     <td className="px-4 py-3.5 text-center">
                       {isPending ? (
                         <div className="inline-flex items-center gap-1.5">
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                            <Clock className="w-3 h-3 text-amber-600" /> Pending Approval
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-status-warning-text bg-status-warning-bg px-2 py-0.5 rounded-full border border-border">
+                            <Clock className="w-3 h-3 text-status-warning-text" /> Pending Approval
                           </span>
                           <button
                             onClick={() => handleApprove(member.id)}
                             disabled={processingId === member.id}
-                            className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300 transition-colors cursor-pointer"
+                            className="text-[10px] font-bold text-status-success-text hover:text-status-success-text bg-status-success-bg hover:bg-status-success-bg px-2 py-0.5 rounded-full border border-border transition-colors cursor-pointer"
                           >
                             Approve Now
                           </button>
                         </div>
                       ) : isRejected ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
-                          <XCircle className="w-3 h-3 text-rose-500" /> Rejected
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-status-danger-text bg-status-danger-bg px-2 py-0.5 rounded-full border border-border">
+                          <XCircle className="w-3 h-3 text-status-danger-text" /> Rejected
                         </span>
                       ) : (
                         <button
@@ -712,12 +719,12 @@ export function StaffPage() {
                           title={member.role === 'owner' ? 'Owner account cannot be disabled' : 'Click to toggle active status'}
                         >
                           {member.active ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Approved (Active)
+                            <span className="inline-flex items-center gap-1 text-[11px] text-status-success-text bg-status-success-bg px-2 py-0.5 rounded-full border border-border">
+                              <CheckCircle2 className="w-3 h-3 text-status-success-text" /> Approved (Active)
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
-                              <XCircle className="w-3 h-3 text-slate-400" /> Disabled
+                            <span className="inline-flex items-center gap-1 text-[11px] text-ink-secondary bg-subtle px-2 py-0.5 rounded-full border border-border">
+                              <XCircle className="w-3 h-3 text-ink-muted" /> Disabled
                             </span>
                           )}
                         </button>
@@ -730,7 +737,7 @@ export function StaffPage() {
                         onClick={() => handleOpenEdit(member)}
                         className="text-xs p-1"
                       >
-                        <Edit2 className="w-3.5 h-3.5 text-slate-500 hover:text-slate-900" />
+                        <Edit2 className="w-3.5 h-3.5 text-ink-secondary hover:text-ink-primary" />
                       </Button>
                     </td>
                   </tr>
@@ -749,16 +756,16 @@ export function StaffPage() {
       >
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           {/* Staff Member Identity Banner (Read-only Login Email) */}
-          <div className="flex items-center gap-3 p-3 bg-slate-50 border border-slate-200/80 rounded-2xl">
-            <div className="w-10 h-10 rounded-xl bg-slate-900 text-white font-black text-xs flex items-center justify-center shrink-0 uppercase shadow-2xs">
+          <div className="flex items-center gap-3 p-3 bg-subtle border border-border rounded-2xl">
+            <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground font-black text-xs flex items-center justify-center shrink-0 uppercase shadow-2xs">
               {formData.name ? formData.name.slice(0, 2).toUpperCase() : 'ST'}
             </div>
             <div className="min-w-0 flex-1">
-              <h4 className="text-sm font-bold text-slate-900 truncate">{formData.name}</h4>
-              <div className="text-xs text-slate-400 truncate flex items-center gap-1.5 mt-0.5">
-                <Lock className="w-3 h-3 text-slate-400 shrink-0" />
-                <span className="font-mono">{formData.email}</span>
-                <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 bg-slate-200/60 px-1.5 py-0.5 rounded ml-auto shrink-0">
+              <h4 className="text-sm font-bold text-ink-primary truncate">{formData.name}</h4>
+              <div className="text-xs text-ink-muted truncate flex items-center gap-1.5 mt-0.5">
+                <Lock className="w-3 h-3 text-ink-muted shrink-0" />
+                <span className="font-mono tabular-nums">{formData.email}</span>
+                <span className="text-[9px] font-bold uppercase tracking-wider text-ink-muted bg-subtle px-1.5 py-0.5 rounded ml-auto shrink-0">
                   Login Email
                 </span>
               </div>
@@ -766,25 +773,25 @@ export function StaffPage() {
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Full Name:</label>
+            <label className="block font-bold text-ink-secondary mb-1">Full Name:</label>
             <input
               type="text"
               required
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              className="w-full p-2.5 bg-white border border-slate-300 rounded-xl min-h-[44px] text-sm font-medium"
+              className="w-full p-2.5 bg-surface border border-border rounded-xl min-h-[44px] text-sm font-medium"
               placeholder="e.g. John Doe"
             />
           </div>
 
-          <div className="pt-1 border-t border-slate-100">
-            <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
+          <div className="pt-1 border-t border-border">
+            <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-muted mb-2">
               Access & Permissions
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Role / Access Level:</label>
+                <label className="block font-bold text-ink-secondary mb-1">Role / Access Level:</label>
                 <select
                   value={formData.role}
                   onChange={(e) => {
@@ -798,7 +805,7 @@ export function StaffPage() {
                       allowCreditSales: isOwnerOrAdmin ? true : formData.allowCreditSales,
                     })
                   }}
-                  className="w-full p-2.5 bg-white border border-slate-300 rounded-xl min-h-[44px] text-xs font-semibold cursor-pointer"
+                  className="w-full p-2.5 bg-surface border border-border rounded-xl min-h-[44px] text-xs font-semibold cursor-pointer"
                 >
                   <option value="salesperson">Salesperson (Store Staff)</option>
                   <option value="admin">Administrator (Store & Stock Manager)</option>
@@ -807,11 +814,11 @@ export function StaffPage() {
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Approval Status:</label>
+                <label className="block font-bold text-ink-secondary mb-1">Approval Status:</label>
                 <select
                   value={formData.status}
                   onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                  className="w-full p-2.5 bg-white border border-slate-300 rounded-xl min-h-[44px] text-xs font-semibold cursor-pointer"
+                  className="w-full p-2.5 bg-surface border border-border rounded-xl min-h-[44px] text-xs font-semibold cursor-pointer"
                 >
                   <option value="approved">Approved</option>
                   <option value="pending">Pending Approval</option>
@@ -822,11 +829,11 @@ export function StaffPage() {
           </div>
 
           {(formData.role === 'owner' || formData.role === 'admin') && (
-            <div className="p-3 bg-purple-50/80 border border-purple-200/80 rounded-xl flex items-start gap-2.5">
-              <Shield className="w-4 h-4 text-purple-700 shrink-0 mt-0.5" />
-              <div className="text-[11px] text-purple-900 leading-relaxed">
+            <div className="p-3 bg-subtle border border-border rounded-xl flex items-start gap-2.5">
+              <Shield className="w-4 h-4 text-ink-primary shrink-0 mt-0.5" />
+              <div className="text-[11px] text-ink-primary leading-relaxed">
                 <strong>{formData.role === 'owner' ? 'Business Owner' : 'Administrator'} Privileges:</strong>
-                <p className="mt-0.5 text-purple-700">
+                <p className="mt-0.5 text-ink-primary">
                   Grants full authority across all store & warehouse locations, direct inventory additions & adjustments, staff administration, audit trail reports, and unrestricted POS sales.
                 </p>
               </div>
@@ -835,11 +842,11 @@ export function StaffPage() {
 
           {formData.role === 'salesperson' && (
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Assigned Retail Store:</label>
+              <label className="block font-bold text-ink-secondary mb-1">Assigned Retail Store:</label>
               <select
                 value={formData.storeId}
                 onChange={(e) => setFormData({ ...formData, storeId: e.target.value })}
-                className="w-full p-2.5 bg-white border border-slate-300 rounded-xl min-h-[44px] text-xs font-semibold cursor-pointer"
+                className="w-full p-2.5 bg-surface border border-border rounded-xl min-h-[44px] text-xs font-semibold cursor-pointer"
               >
                 {stores.map(s => (
                   <option key={s.id} value={s.id}>{s.name}</option>
@@ -850,20 +857,20 @@ export function StaffPage() {
 
           {formData.status === 'approved' && formData.role === 'salesperson' && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200/80 rounded-xl">
+              <div className="flex items-center justify-between p-3 bg-subtle border border-border rounded-xl">
                 <div>
-                  <div className="font-bold text-slate-800 text-xs">Active Staff Access</div>
-                  <div className="text-[11px] text-slate-400">Allow this member to access POS and make sales</div>
+                  <div className="font-bold text-ink-primary text-xs">Active Staff Access</div>
+                  <div className="text-[11px] text-ink-muted">Allow this member to access POS and make sales</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setFormData({ ...formData, active: !formData.active })}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
-                    formData.active ? 'bg-emerald-600' : 'bg-slate-300'
+                    formData.active ? 'bg-primary' : 'bg-slate-300'
                   }`}
                 >
                   <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-xs ${
+                    className={`inline-block h-4 w-4 transform rounded-full bg-surface transition-transform shadow-xs ${
                       formData.active ? 'translate-x-6' : 'translate-x-1'
                     }`}
                   />
@@ -871,23 +878,23 @@ export function StaffPage() {
               </div>
 
               {/* Unpaid / Credit Sales Access Permission */}
-              <div className="flex items-center justify-between p-3 bg-amber-50/60 border border-amber-200/80 rounded-xl">
+              <div className="flex items-center justify-between p-3 bg-status-warning-bg border border-border rounded-xl">
                 <div>
-                  <div className="font-bold text-amber-950 text-xs flex items-center gap-1.5">
-                    <ClockAlert className="w-3.5 h-3.5 text-amber-600" />
+                  <div className="font-bold text-status-warning-text text-xs flex items-center gap-1.5">
+                    <ClockAlert className="w-3.5 h-3.5 text-status-warning-text" />
                     <span>Allow Unpaid / Credit Sales</span>
                   </div>
-                  <div className="text-[11px] text-amber-700">Authorize salesperson to issue goods on credit</div>
+                  <div className="text-[11px] text-status-warning-text">Authorize salesperson to issue goods on credit</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setFormData({ ...formData, allowCreditSales: !(formData.allowCreditSales ?? true) })}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
-                    formData.allowCreditSales !== false ? 'bg-amber-600' : 'bg-slate-300'
+                    formData.allowCreditSales !== false ? 'bg-status-warning-text' : 'bg-slate-300'
                   }`}
                 >
                   <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-xs ${
+                    className={`inline-block h-4 w-4 transform rounded-full bg-surface transition-transform shadow-xs ${
                       formData.allowCreditSales !== false ? 'translate-x-6' : 'translate-x-1'
                     }`}
                   />
@@ -895,23 +902,23 @@ export function StaffPage() {
               </div>
 
               {/* Direct Stock Management Permission */}
-              <div className="flex items-center justify-between p-3 bg-blue-50/60 border border-blue-200/80 rounded-xl">
+              <div className="flex items-center justify-between p-3 bg-subtle border border-border rounded-xl">
                 <div>
-                  <div className="font-bold text-blue-950 text-xs flex items-center gap-1.5">
-                    <Shield className="w-3.5 h-3.5 text-blue-600" />
+                  <div className="font-bold text-ink-primary text-xs flex items-center gap-1.5">
+                    <Shield className="w-3.5 h-3.5 text-accent" />
                     <span>Direct Stock Management</span>
                   </div>
-                  <div className="text-[11px] text-blue-700">Allow restock and product additions directly without Telegram owner approval</div>
+                  <div className="text-[11px] text-accent">Allow restock and product additions directly without Telegram owner approval</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setFormData({ ...formData, canManageStock: !formData.canManageStock })}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
-                    formData.canManageStock ? 'bg-blue-600' : 'bg-slate-300'
+                    formData.canManageStock ? 'bg-primary' : 'bg-slate-300'
                   }`}
                 >
                   <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-xs ${
+                    className={`inline-block h-4 w-4 transform rounded-full bg-surface transition-transform shadow-xs ${
                       formData.canManageStock ? 'translate-x-6' : 'translate-x-1'
                     }`}
                   />
@@ -920,13 +927,13 @@ export function StaffPage() {
 
               {/* Pending Unpaid Debt Summary */}
               {editingStaffUnpaidTotal > 0 && (
-                <div className="flex items-center justify-between p-2.5 bg-amber-100/60 border border-amber-300/80 rounded-xl text-amber-950 text-xs">
+                <div className="flex items-center justify-between p-2.5 bg-status-warning-bg border border-border rounded-xl text-status-warning-text text-xs">
                   <div className="flex items-center gap-2">
-                    <ClockAlert className="w-4 h-4 text-amber-700 shrink-0" />
+                    <ClockAlert className="w-4 h-4 text-status-warning-text shrink-0" />
                     <div>
                       <span className="font-bold">Recorded Customer Debt: </span>
-                      <span className="font-extrabold text-amber-900">{formatCurrency(editingStaffUnpaidTotal)}</span>
-                      <span className="text-amber-800 text-[11px] ml-1">
+                      <span className="font-extrabold text-status-warning-text">{formatCurrency(editingStaffUnpaidTotal)}</span>
+                      <span className="text-status-warning-text text-[11px] ml-1">
                         ({editingStaffUnpaidSales.length} open {editingStaffUnpaidSales.length === 1 ? 'debt' : 'debts'})
                       </span>
                     </div>
@@ -957,8 +964,8 @@ export function StaffPage() {
           <form onSubmit={handleConfirmSettle} className="space-y-4 text-xs">
             {/* Multi-staff Selector if multiple have pending commissions */}
             {staffCommissionList.filter(item => item.stats.unsettledAmount > 0).length > 1 && (
-              <div className="space-y-1.5 bg-slate-50 border border-slate-200 p-2.5 rounded-xl">
-                <label className="block text-[11px] font-bold text-slate-700">
+              <div className="space-y-1.5 bg-subtle border border-border p-2.5 rounded-xl">
+                <label className="block text-[11px] font-bold text-ink-secondary">
                   Select Staff Member to Settle:
                 </label>
                 <select
@@ -972,7 +979,7 @@ export function StaffPage() {
                       setNotes(`Commission payout for ${targetItem.stats.unsettledSales.length} sales`)
                     }
                   }}
-                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 cursor-pointer"
+                  className="w-full bg-surface border border-border rounded-lg p-2 text-xs font-bold text-ink-primary focus:outline-none focus:ring-2 focus:ring-accent/30 cursor-pointer"
                 >
                   {staffCommissionList
                     .filter(item => item.stats.unsettledAmount > 0)
@@ -985,29 +992,29 @@ export function StaffPage() {
               </div>
             )}
             {/* Staff Identity & Balance Banner */}
-            <div className="p-4 bg-emerald-50/80 border border-emerald-200/90 rounded-2xl flex items-center justify-between gap-3">
+            <div className="p-4 bg-status-success-bg border border-border rounded-2xl flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-black text-white font-black text-sm flex items-center justify-center shrink-0 shadow-2xs">
+                <div className="w-12 h-12 rounded-2xl bg-primary text-primary-foreground font-black text-sm flex items-center justify-center shrink-0 shadow-2xs">
                   {selectedStaffForSettlement.member.name?.slice(0, 2).toUpperCase() || 'SP'}
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-slate-900 leading-snug">
+                  <h4 className="text-sm font-bold text-ink-primary leading-snug">
                     {selectedStaffForSettlement.member.name}
                   </h4>
-                  <p className="text-xs text-slate-500 font-mono">
+                  <p className="text-xs text-ink-secondary font-mono tabular-nums">
                     {selectedStaffForSettlement.member.email}
                   </p>
-                  <p className="text-[11px] text-emerald-800 font-semibold mt-0.5">
+                  <p className="text-[11px] text-status-success-text font-semibold mt-0.5">
                     Accumulated across {selectedStaffForSettlement.stats.unsettledSales.length} sales
                   </p>
                 </div>
               </div>
 
               <div className="text-right">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-emerald-800 block">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-status-success-text block">
                   Amount to Clear
                 </span>
-                <span className="text-lg sm:text-xl font-black text-emerald-950">
+                <span className="text-lg sm:text-xl font-black text-status-success-text">
                   {formatCurrency(selectedStaffForSettlement.stats.unsettledAmount)}
                 </span>
               </div>
@@ -1015,7 +1022,7 @@ export function StaffPage() {
 
             {/* Payment Method Selector */}
             <div className="space-y-1.5">
-              <label className="block font-bold text-slate-700">
+              <label className="block font-bold text-ink-secondary">
                 Payout Method:
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1035,8 +1042,8 @@ export function StaffPage() {
                     }}
                     className={`p-2.5 rounded-xl border text-left font-bold text-xs flex items-center gap-2 transition-all cursor-pointer ${
                       payoutMethod === m.id
-                        ? 'border-emerald-500 bg-emerald-50/70 text-emerald-950 ring-2 ring-emerald-500/20'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-border bg-status-success-bg text-status-success-text ring-2 ring-accent/20'
+                        : 'border-border bg-surface text-ink-secondary hover:bg-subtle'
                     }`}
                   >
                     <span className="text-sm">{m.icon}</span>
@@ -1050,7 +1057,7 @@ export function StaffPage() {
             {payoutMethod !== 'Cash' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-ink-secondary mb-1">
                     Bank / Provider:
                   </label>
                   <input
@@ -1058,11 +1065,11 @@ export function StaffPage() {
                     value={bankProvider}
                     onChange={(e) => setBankProvider(e.target.value)}
                     placeholder="e.g. CBE, Telebirr, Awash"
-                    className="w-full p-2.5 bg-white border border-slate-300 rounded-xl min-h-[42px] text-xs font-semibold"
+                    className="w-full p-2.5 bg-surface border border-border rounded-xl min-h-[42px] text-xs font-semibold"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-ink-secondary mb-1">
                     Transfer Ref / Slip # (Optional):
                   </label>
                   <input
@@ -1070,7 +1077,7 @@ export function StaffPage() {
                     value={reference}
                     onChange={(e) => setReference(e.target.value)}
                     placeholder="e.g. TX12345678"
-                    className="w-full p-2.5 bg-white border border-slate-300 rounded-xl min-h-[42px] text-xs font-semibold"
+                    className="w-full p-2.5 bg-surface border border-border rounded-xl min-h-[42px] text-xs font-semibold"
                   />
                 </div>
               </div>
@@ -1078,7 +1085,7 @@ export function StaffPage() {
 
             {/* Notes / Memo */}
             <div>
-              <label className="block font-bold text-slate-700 mb-1">
+              <label className="block font-bold text-ink-secondary mb-1">
                 Settlement Memo / Notes (Optional):
               </label>
               <input
@@ -1086,12 +1093,12 @@ export function StaffPage() {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="e.g. Weekly commission settlement paid"
-                className="w-full p-2.5 bg-white border border-slate-300 rounded-xl min-h-[42px] text-xs font-semibold"
+                className="w-full p-2.5 bg-surface border border-border rounded-xl min-h-[42px] text-xs font-semibold"
               />
             </div>
 
             {/* Notice */}
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 text-[11px] leading-relaxed">
+            <div className="p-3 rounded-xl bg-subtle border border-border text-ink-secondary text-[11px] leading-relaxed">
               <strong>Notice:</strong> Confirming this settlement clears{' '}
               <strong>{selectedStaffForSettlement.member.name}</strong>&apos;s pending commission balance to <strong>0 ETB</strong> (displaying &ldquo;No commissions earned yet&rdquo;). An automated Telegram receipt notification will also be dispatched to all business owners.
             </div>
@@ -1113,7 +1120,7 @@ export function StaffPage() {
                 size="md"
                 type="submit"
                 disabled={settlingInProgress}
-                className="w-full sm:w-auto font-bold min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="w-full sm:w-auto font-bold min-h-[44px] bg-primary hover:bg-primary text-primary-foreground"
               >
                 {settlingInProgress
                   ? 'Settling Payout...'
@@ -1133,9 +1140,9 @@ export function StaffPage() {
         <div className="space-y-3 text-xs">
           {(!commissionSettlements || commissionSettlements.length === 0) ? (
             <div className="py-10 text-center space-y-2">
-              <History className="w-8 h-8 text-slate-300 mx-auto" />
-              <p className="text-xs font-bold text-slate-600">No Commission Payouts Recorded Yet</p>
-              <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
+              <History className="w-8 h-8 text-ink-muted mx-auto" />
+              <p className="text-xs font-bold text-ink-secondary">No Commission Payouts Recorded Yet</p>
+              <p className="text-[11px] text-ink-muted max-w-xs mx-auto">
                 When you settle staff commissions, a permanent log and receipt will appear here.
               </p>
             </div>
@@ -1144,23 +1151,23 @@ export function StaffPage() {
               {commissionSettlements.map((cs) => (
                 <div
                   key={cs.id || cs._id}
-                  className="p-3 bg-white border border-slate-200/90 rounded-2xl shadow-2xs space-y-1.5"
+                  className="p-3 bg-surface border border-border rounded-2xl shadow-2xs space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-700 font-black text-xs flex items-center justify-center shrink-0 border border-purple-200">
+                      <div className="w-8 h-8 rounded-xl bg-subtle text-ink-primary font-black text-xs flex items-center justify-center shrink-0 border border-border">
                         {cs.staffName?.slice(0, 2).toUpperCase() || 'SP'}
                       </div>
                       <div>
-                        <h4 className="font-bold text-slate-900 leading-none">{cs.staffName}</h4>
-                        <span className="text-[10px] text-slate-400 mt-0.5 block">
+                        <h4 className="font-bold text-ink-primary leading-none">{cs.staffName}</h4>
+                        <span className="text-[10px] text-ink-muted mt-0.5 block">
                           {cs.createdAt ? new Date(cs.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Recently'}
                         </span>
                       </div>
                     </div>
 
                     <div className="text-right">
-                      <div className="font-extrabold text-emerald-700 text-sm">
+                      <div className="font-extrabold text-status-success-text text-sm">
                         {formatCurrency(cs.amount || 0)}
                       </div>
                       <Badge variant="purple" className="text-[9px] px-1.5 py-0">
@@ -1169,23 +1176,23 @@ export function StaffPage() {
                     </div>
                   </div>
 
-                  <div className="text-[11px] text-slate-500 pt-1 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1">
+                  <div className="text-[11px] text-ink-secondary pt-1 border-t border-border flex flex-wrap items-center justify-between gap-1">
                     <span>
-                      Settled by: <strong className="text-slate-700">{cs.settledByUserName || 'Owner'}</strong>
+                      Settled by: <strong className="text-ink-secondary">{cs.settledByUserName || 'Owner'}</strong>
                     </span>
                     {cs.salesCount ? (
-                      <span className="text-slate-400">
+                      <span className="text-ink-muted">
                         ({cs.salesCount} sales cleared)
                       </span>
                     ) : null}
                     {cs.reference && (
-                      <span className="font-mono text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">
+                      <span className="font-mono tabular-nums text-[10px] bg-subtle px-1.5 py-0.5 rounded text-ink-secondary">
                         Ref: {cs.reference}
                       </span>
                     )}
                   </div>
                   {cs.notes && (
-                    <p className="text-[10px] text-slate-500 italic mt-0.5">
+                    <p className="text-[10px] text-ink-secondary italic mt-0.5">
                       Memo: {cs.notes}
                     </p>
                   )}

@@ -1,5 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
+import { createBatchFromRestock } from "./batches";
 
 // Retrieve all restock records for an organization
 export const getRestocks = query({
@@ -87,6 +88,26 @@ export const recordRestock = mutation({
       date: effectiveDate,
       createdAt: now,
     });
+
+    for (const item of args.items) {
+      if (item.quantity <= 0) continue;
+      await createBatchFromRestock(ctx, {
+        clientId: args.clientId,
+        productId: item.productId,
+        productName: item.productName,
+        productCode: item.productCode,
+        restockId,
+        locationType: args.destinationType,
+        locationId: args.destinationId,
+        locationName: args.destinationName,
+        quantity: item.quantity,
+        costPerUnit: item.costPerUnit,
+        supplierName: args.supplierName,
+        recordedBy: args.recordedBy || "Store Owner",
+        date: effectiveDate,
+        createdAt: now,
+      });
+    }
 
     // 3. Log audit action
     try {

@@ -102,12 +102,12 @@ export function AuditTrailPage() {
   // Strictly Owner-Only Guard
   if (!isOwner) {
     return (
-      <div className="max-w-md mx-auto my-12 text-center space-y-4 p-6 sm:p-8 bg-white rounded-2xl border border-slate-200 shadow-xs animate-in fade-in">
-        <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+      <div className="max-w-md mx-auto my-12 text-center space-y-4 p-6 sm:p-8 bg-surface rounded-2xl border border-border shadow-xs animate-in fade-in">
+        <div className="w-12 h-12 rounded-full bg-status-danger-bg text-status-danger-text flex items-center justify-center mx-auto">
           <Lock className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-bold text-slate-900">Owner Access Only</h2>
-        <p className="text-xs text-slate-500 leading-relaxed">
+        <h2 className="text-lg font-bold text-ink-primary">Owner Access Only</h2>
+        <p className="text-xs text-ink-secondary leading-relaxed">
           The system audit trail contains confidential staff activities, sales records, and inventory adjustments. Only verified Business Owners have permission to review audit logs.
         </p>
         <div className="pt-2">
@@ -195,19 +195,19 @@ export function AuditTrailPage() {
     switch (action) {
       case 'SALE_RECORDED':
         return (
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5 border border-emerald-100 shadow-2xs">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-status-success-bg text-status-success-text flex items-center justify-center shrink-0 mt-0.5 border border-border shadow-2xs">
             <ShoppingBag className="w-4 h-4" />
           </div>
         )
       case 'CREDIT_SALE_SETTLED':
         return (
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 mt-0.5 border border-amber-100 shadow-2xs">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-status-warning-bg text-status-warning-text flex items-center justify-center shrink-0 mt-0.5 border border-border shadow-2xs">
             <Banknote className="w-4 h-4" />
           </div>
         )
       case 'STOCK_TRANSFER':
         return (
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 mt-0.5 border border-purple-100 shadow-2xs">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-subtle text-ink-primary flex items-center justify-center shrink-0 mt-0.5 border border-border shadow-2xs">
             <ArrowRightLeft className="w-4 h-4" />
           </div>
         )
@@ -216,20 +216,20 @@ export function AuditTrailPage() {
       case 'PRODUCT_CREATED':
       case 'PRODUCT_UPDATED':
         return (
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5 border border-blue-100 shadow-2xs">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-subtle text-accent flex items-center justify-center shrink-0 mt-0.5 border border-border shadow-2xs">
             <Package className="w-4 h-4" />
           </div>
         )
       case 'STAFF_CREATED':
       case 'STAFF_UPDATED':
         return (
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0 mt-0.5 border border-indigo-100 shadow-2xs">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-subtle text-ink-primary flex items-center justify-center shrink-0 mt-0.5 border border-border shadow-2xs">
             <User className="w-4 h-4" />
           </div>
         )
       default:
         return (
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 mt-0.5 border border-slate-200 shadow-2xs">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-subtle text-ink-secondary flex items-center justify-center shrink-0 mt-0.5 border border-border shadow-2xs">
             <Activity className="w-4 h-4" />
           </div>
         )
@@ -241,11 +241,11 @@ export function AuditTrailPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-600" />
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink-primary flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6 text-status-success-text" />
             System Audit Trail
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+          <p className="text-xs sm:text-sm text-ink-secondary mt-0.5">
             Real-time verified log of sales, products sold, transfers, and system activities
           </p>
         </div>
@@ -279,8 +279,8 @@ export function AuditTrailPage() {
                 onClick={() => setFilterAction(f.id)}
                 className={`px-3 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap transition-colors touch-manipulation min-h-[36px] ${
                   filterAction === f.id
-                    ? 'bg-slate-900 text-white shadow-2xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'bg-primary text-primary-foreground shadow-2xs'
+                    : 'bg-subtle text-ink-secondary hover:bg-subtle'
                 }`}
               >
                 {f.label}
@@ -289,13 +289,13 @@ export function AuditTrailPage() {
           </div>
 
           <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+            <Search className="w-4 h-4 text-ink-muted absolute left-3 top-3" />
             <input
               type="text"
               placeholder="Search product sold, invoice, staff..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full text-xs pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-400 min-h-[40px]"
+              className="w-full text-xs pl-9 pr-3 py-2 bg-subtle border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/30 min-h-[40px]"
             />
           </div>
         </CardContent>
@@ -303,17 +303,17 @@ export function AuditTrailPage() {
 
       {/* Audit Log Entries List */}
       <Card>
-        <CardHeader className="py-3 px-4 sm:px-6 border-b border-slate-100">
-          <CardTitle className="text-sm font-bold text-slate-900 flex items-center justify-between">
+        <CardHeader className="py-3 px-4 sm:px-6 border-b border-border">
+          <CardTitle className="text-sm font-bold text-ink-primary flex items-center justify-between">
             <span>Recorded Activity Events ({filteredLogs.length})</span>
             {searchTerm && (
-              <span className="text-xs font-normal text-slate-400">
+              <span className="text-xs font-normal text-ink-muted">
                 Filtered by &quot;{searchTerm}&quot;
               </span>
             )}
           </CardTitle>
         </CardHeader>
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-border">
           {filteredLogs.map((log) => {
             const matchedSale = resolveSaleForLog(log, sales)
             const resolvedTarget = resolveTarget(log.target, { stores, warehouses, products, staff, sales })
@@ -326,7 +326,7 @@ export function AuditTrailPage() {
             return (
               <div
                 key={log.id}
-                className="p-3.5 sm:p-4 hover:bg-slate-50/50 transition-colors flex items-start gap-3 text-xs"
+                className="p-3.5 sm:p-4 hover:bg-subtle transition-colors flex items-start gap-3 text-xs"
               >
                 {getActionIcon(log.action)}
 
@@ -334,13 +334,13 @@ export function AuditTrailPage() {
                   {/* Top line: Actor Name, Role Badge, Action Badge, and Timestamp */}
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-slate-900 text-sm">{log.actorName}</span>
+                      <span className="font-bold text-ink-primary text-sm">{log.actorName}</span>
                       <Badge variant={log.role === 'owner' ? 'purple' : 'info'} className="text-[10px] py-0">
                         {log.role}
                       </Badge>
                       {getActionBadge(log.action)}
                     </div>
-                    <span className="text-[10px] sm:text-[11px] text-slate-400 shrink-0">
+                    <span className="text-[10px] sm:text-[11px] text-ink-muted shrink-0">
                       {formatDate(log.timestamp)}
                     </span>
                   </div>
@@ -348,15 +348,15 @@ export function AuditTrailPage() {
                   {/* SALE_RECORDED: Detailed Breakdown of What Was Sold */}
                   {log.action === 'SALE_RECORDED' ? (
                     matchedSale ? (
-                      <div className="mt-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 sm:p-3.5 space-y-2.5">
+                      <div className="mt-2.5 rounded-xl border border-border bg-subtle p-3 sm:p-3.5 space-y-2.5">
                         {/* Meta header: Invoice, Store Branch, Payment Method, Customer */}
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                            <span className="font-mono font-bold text-slate-800 bg-white px-2 py-0.5 rounded-md border border-slate-200 shadow-2xs text-[11px]">
+                            <span className="font-mono font-bold text-ink-primary bg-surface px-2 py-0.5 rounded-md border border-border shadow-2xs text-[11px]">
                               {matchedSale.invoiceNumber || matchedSale.receiptNumber}
                             </span>
-                            <span className="inline-flex items-center gap-1 text-slate-600 font-medium bg-white px-2 py-0.5 rounded-md border border-slate-200 text-[11px]">
-                              <Store className="w-3 h-3 text-slate-400" />
+                            <span className="inline-flex items-center gap-1 text-ink-secondary font-medium bg-surface px-2 py-0.5 rounded-md border border-border text-[11px]">
+                              <Store className="w-3 h-3 text-ink-muted" />
                               {storeDisplayName}
                             </span>
                             <Badge
@@ -375,37 +375,37 @@ export function AuditTrailPage() {
                           </div>
 
                           {matchedSale.customerName && matchedSale.customerName !== 'Walk-in Customer' && (
-                            <span className="text-[11px] text-slate-500 font-medium">
-                              Customer: <strong className="text-slate-800">{matchedSale.customerName}</strong>
+                            <span className="text-[11px] text-ink-secondary font-medium">
+                              Customer: <strong className="text-ink-primary">{matchedSale.customerName}</strong>
                               {matchedSale.customerPhone && (
-                                <span className="text-slate-400 ml-1">({matchedSale.customerPhone})</span>
+                                <span className="text-ink-muted ml-1">({matchedSale.customerPhone})</span>
                               )}
                             </span>
                           )}
                         </div>
 
                         {/* Items Sold List */}
-                        <div className="bg-white rounded-lg border border-slate-200/70 shadow-2xs divide-y divide-slate-100 overflow-hidden">
+                        <div className="bg-surface rounded-lg border border-border shadow-2xs divide-y divide-border overflow-hidden">
                           {matchedSale.items && matchedSale.items.length > 0 ? (
                             matchedSale.items.map((it, idx) => (
                               <div
                                 key={idx}
-                                className="flex items-center justify-between px-3 py-2 text-xs hover:bg-slate-50/50"
+                                className="flex items-center justify-between px-3 py-2 text-xs hover:bg-subtle"
                               >
                                 <div className="flex items-center gap-2 min-w-0">
-                                  <span className="font-bold text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded shrink-0">
+                                  <span className="font-bold text-[11px] bg-status-success-bg text-status-success-text border border-border px-1.5 py-0.5 rounded shrink-0">
                                     {it.quantity}x
                                   </span>
-                                  <span className="font-semibold text-slate-900 truncate">
+                                  <span className="font-semibold text-ink-primary truncate">
                                     {it.productName || 'Product'}
                                   </span>
                                 </div>
                                 <div className="text-right shrink-0 pl-2">
-                                  <span className="font-bold text-slate-800">
+                                  <span className="font-bold text-ink-primary">
                                     {formatCurrency(it.subtotal || (it.price || 0) * it.quantity)}
                                   </span>
                                   {it.quantity > 1 && (
-                                    <span className="block text-[10px] text-slate-400">
+                                    <span className="block text-[10px] text-ink-muted">
                                       @{formatCurrency(it.price || 0)} / unit
                                     </span>
                                   )}
@@ -413,7 +413,7 @@ export function AuditTrailPage() {
                               </div>
                             ))
                           ) : (
-                            <div className="px-3 py-2 text-xs text-slate-600 font-medium">
+                            <div className="px-3 py-2 text-xs text-ink-secondary font-medium">
                               {log.description}
                             </div>
                           )}
@@ -421,40 +421,40 @@ export function AuditTrailPage() {
 
                         {/* Total Sale Footer */}
                         <div className="flex items-center justify-between pt-0.5 px-1 text-xs">
-                          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                          <span className="text-[11px] font-semibold text-ink-secondary uppercase tracking-wider">
                             Total Sale Amount
                           </span>
-                          <span className="text-sm font-extrabold text-slate-900">
+                          <span className="text-sm font-extrabold text-ink-primary">
                             {formatCurrency(matchedSale.total ?? matchedSale.totalAmount ?? 0)}
                           </span>
                         </div>
                       </div>
                     ) : (
                       /* Clean fallback if the sale record itself was not in current sales state */
-                      <div className="mt-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200/60">
-                        <p className="text-slate-800 font-medium text-xs leading-relaxed">
+                      <div className="mt-2 bg-subtle p-2.5 rounded-xl border border-border">
+                        <p className="text-ink-primary font-medium text-xs leading-relaxed">
                           {log.description}
                         </p>
                       </div>
                     )
                   ) : log.action === 'CREDIT_SALE_SETTLED' ? (
-                    <div className="mt-2 bg-amber-50/60 p-2.5 rounded-xl border border-amber-200/60 space-y-1">
-                      <p className="text-slate-800 font-medium text-xs leading-relaxed">
+                    <div className="mt-2 bg-status-warning-bg p-2.5 rounded-xl border border-border space-y-1">
+                      <p className="text-ink-primary font-medium text-xs leading-relaxed">
                         {log.description}
                       </p>
                       {matchedSale && (
-                        <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                          <span className="font-mono font-semibold text-slate-700 bg-white px-1.5 py-0.5 rounded border border-amber-200 text-[10px]">
+                        <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px] text-ink-secondary">
+                          <span className="font-mono font-semibold text-ink-secondary bg-surface px-1.5 py-0.5 rounded border border-border text-[10px]">
                             {matchedSale.invoiceNumber || matchedSale.receiptNumber}
                           </span>
                           <span>
                             Settled Total:{' '}
-                            <strong className="text-slate-900 font-bold">
+                            <strong className="text-ink-primary font-bold">
                               {formatCurrency(matchedSale.total ?? matchedSale.totalAmount ?? 0)}
                             </strong>
                           </span>
                           {matchedSale.items && (
-                            <span className="text-slate-500">
+                            <span className="text-ink-secondary">
                               ({matchedSale.items.map((it) => `${it.quantity}x ${it.productName}`).join(', ')})
                             </span>
                           )}
@@ -464,11 +464,11 @@ export function AuditTrailPage() {
                   ) : (
                     /* Default Event Display (Transfers, Inbound, Products, Staff, Stores) */
                     <div className="mt-1 space-y-1">
-                      <p className="text-slate-700 text-xs leading-relaxed">{log.description}</p>
+                      <p className="text-ink-secondary text-xs leading-relaxed">{log.description}</p>
                       {resolvedTarget && (
-                        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-1">
-                          <span className="text-slate-400 font-medium">Target:</span>
-                          <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60">
+                        <div className="flex items-center gap-1.5 text-[11px] text-ink-secondary mt-1">
+                          <span className="text-ink-muted font-medium">Target:</span>
+                          <span className="font-semibold text-ink-secondary bg-subtle px-2 py-0.5 rounded-md border border-border">
                             {resolvedTarget}
                           </span>
                         </div>
@@ -481,10 +481,10 @@ export function AuditTrailPage() {
           })}
 
           {filteredLogs.length === 0 && (
-            <div className="p-12 text-center text-slate-400 text-xs space-y-2">
-              <ShieldCheck className="w-8 h-8 text-slate-300 mx-auto" />
-              <p className="font-medium text-slate-500">No matching activity events found</p>
-              <p className="text-[11px] text-slate-400">
+            <div className="p-12 text-center text-ink-muted text-xs space-y-2">
+              <ShieldCheck className="w-8 h-8 text-ink-muted mx-auto" />
+              <p className="font-medium text-ink-secondary">No matching activity events found</p>
+              <p className="text-[11px] text-ink-muted">
                 Try selecting &quot;All Activities&quot; or clearing your search query.
               </p>
             </div>

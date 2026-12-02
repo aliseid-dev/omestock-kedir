@@ -4,6 +4,7 @@ import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { TenantProvider, useTenant } from './context/TenantContext'
 import { ToastProvider } from './context/ToastContext'
+import { ThemeProvider } from './context/ThemeContext'
 import { AuthPage } from './pages/AuthPage'
 import { RoleOnboardingPage } from './pages/RoleOnboardingPage'
 import { AwaitingApprovalPage } from './pages/AwaitingApprovalPage'
@@ -18,20 +19,31 @@ import { AuditTrailPage } from './pages/AuditTrailPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { DashboardPage } from './pages/DashboardPage'
-import { AppSkeleton } from './components/ui/AppSkeleton'
+import { BatchPricingPage } from './pages/BatchPricingPage'
+import { SettingsPage } from './pages/SettingsPage'
+import { LoadingScreen } from './components/ui/LoadingScreen'
+import { ErrorBoundary } from './components/ui/ErrorBoundary'
 
 function AppContent() {
   const { authLoading, isSignedIn, convexUser, isPending } = useAuth()
   const location = useLocation()
 
-  // Handle OAuth Redirect Callback (Google, Apple, etc.)
+  // Handle OAuth Redirect Callback (Google, etc.)
   if (location.pathname.startsWith('/sso-callback')) {
-    return <AuthenticateWithRedirectCallback />
+    return (
+      <AuthenticateWithRedirectCallback
+        signInForceRedirectUrl="/"
+        signUpForceRedirectUrl="/"
+        continueSignUpUrl="/"
+        signInUrl="/"
+        signUpUrl="/"
+      />
+    )
   }
 
-  // 1. Initial Authentication & Profile Sync Skeleton Screen
+  // 1. Initial Authentication & Profile Sync Loading Screen
   if (authLoading) {
-    return <AppSkeleton />
+    return <LoadingScreen message="Initializing OMESTOCK..." />
   }
 
   // 2. Not logged in -> Show Sign In / Sign Up Page
@@ -65,6 +77,8 @@ function AppContent() {
 
         {/* Secondary modules */}
         <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="batch-pricing" element={<BatchPricingPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="org-hub" element={<ComingSoonPage title="Multi-Branch Organization Hub" />} />
 
@@ -77,15 +91,19 @@ function AppContent() {
 
 export function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <TenantProvider>
-          <ToastProvider>
-            <AppContent />
-          </ToastProvider>
-        </TenantProvider>
-      </AuthProvider>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <ThemeProvider>
+        <BrowserRouter>
+          <AuthProvider>
+            <TenantProvider>
+              <ToastProvider>
+                <AppContent />
+              </ToastProvider>
+            </TenantProvider>
+          </AuthProvider>
+        </BrowserRouter>
+      </ThemeProvider>
+    </ErrorBoundary>
   )
 }
 

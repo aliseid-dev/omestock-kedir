@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Store,
   Calendar,
@@ -6,6 +7,7 @@ import {
   Boxes,
   Layers,
   AlertTriangle,
+  AlertCircle,
   ArrowRight,
   TrendingUp,
   TrendingDown,
@@ -35,6 +37,7 @@ import { formatCurrency } from '../lib/utils'
 import './DashboardPage.css'
 
 export function DashboardPage() {
+  const navigate = useNavigate()
   const {
     products = [],
     stores = [],
@@ -43,28 +46,36 @@ export function DashboardPage() {
     commissionSettlements = [],
     expenses = [],
     restocks = [],
+    pendingCostBatches = [],
     addExpense,
     deleteExpense,
     recordRestock,
     deleteRestock,
     activeOrg,
     tenantName,
-    updateProduct
+    updateProduct,
+    enterpriseSettings
   } = useTenant()
   const { currentUser } = useAuth()
   const { toast } = useToast()
 
   // ─── Modal States ───
-  const [activeModal, setActiveModal] = useState(null) // 'stock' | 'sales' | 'date' | 'expense' | 'expenseList' | 'setPrice' | 'restockList' | 'addRestock'
+  const [activeModal, setActiveModal] = useState(null) // 'stock' | 'sales' | 'date' | 'expense' | 'expenseList' | 'setPriceList' | 'restockList' | 'addRestock'
   const [dateTarget, setDateTarget] = useState('sales') // 'sales' | 'profit' | 'restock'
-  const [selectedProductForPrice, setSelectedProductForPrice] = useState(null)
-  const [newPurchasePriceInput, setNewPurchasePriceInput] = useState('')
-  const [isSavingPrice, setIsSavingPrice] = useState(false)
+
+  // ─── Purchase Price Management States ───
+  const [priceSearchQuery, setPriceSearchQuery] = useState('')
+  const [priceInputs, setPriceInputs] = useState({})
+  const [savingPriceIds, setSavingPriceIds] = useState({})
+  const [isSavingAllPrices, setIsSavingAllPrices] = useState(false)
+  const [showExitPriceConfirm, setShowExitPriceConfirm] = useState(false)
+  const [showPricePrompt, setShowPricePrompt] = useState(false)
+  const [dontShowAgainChecked, setDontShowAgainChecked] = useState(false)
 
   // ─── Filter States ───
-  const [salesRange, setSalesRange] = useState('daily') // 'daily' | 'monthly' | 'custom'
+  const [salesRange, setSalesRange] = useState('weekly') // 'weekly' | 'daily' | 'monthly' | 'custom'
   const [profitRange, setProfitRange] = useState('gross') // 'gross' | 'lastMonth' | 'thisMonth' | 'custom'
-  const [restockRange, setRestockRange] = useState('daily') // 'daily' | 'weekly' | 'custom'
+  const [restockRange, setRestockRange] = useState('weekly') // 'weekly' | 'daily' | 'custom'
   const [customStartDate, setCustomStartDate] = useState(() => {
     const d = new Date()
     d.setDate(d.getDate() - 6)
@@ -99,7 +110,7 @@ export function DashboardPage() {
   const [isSavingRestock, setIsSavingRestock] = useState(false)
 
   // ─── Real-Time Expense Form State ───
-  const [newExpenseCat, setNewExpenseCat] = useState('Inventory restock')
+  const [newExpenseCat, setNewExpenseCat] = useState('Utilities')
   const [newExpenseAmount, setNewExpenseAmount] = useState('')
   const [newExpenseNote, setNewExpenseNote] = useState('')
   const [newExpenseDate, setNewExpenseDate] = useState(() => new Date().toISOString().split('T')[0])
@@ -121,21 +132,12 @@ export function DashboardPage() {
     })
   }, [])
 
-  // Close modals on Escape key
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setActiveModal(null)
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [])
-
   // ─── Real Inventory & Stock Calculations ───
   const {
     totalStockUnits,
     totalInventoryValue,
+    storesInventoryValue,
+    warehousesInventoryValue,
     categories,
     categoryBreakdown,
     lowStockItems,
@@ -146,24 +148,30 @@ export function DashboardPage() {
   } = useMemo(() => {
     let units = 0
     let value = 0
+    let storeVal = 0
+    let whVal = 0
     const catMap = {}
     const lowStock = []
     const missingPrice = []
 
     products.forEach((p) => {
       // Total store + warehouse stock
-      let pStock = 0
+      let sStock = 0
+      let wStock = 0
       stores.forEach((s) => {
-        pStock += Number(s.stock?.[p.id] || 0)
+        sStock += Number(s.stock?.[p.id] || 0)
       })
       warehouses.forEach((w) => {
-        pStock += Number(w.stock?.[p.id] || 0)
+        wStock += Number(w.stock?.[p.id] || 0)
       })
+      const pStock = sStock + wStock
 
       units += pStock
 
-      // Strict purchase price (cost price) valuation
+      // Total inventory value = sum of (stock qty * purchase price / costPrice) across stores & warehouses
       const costPrice = Number(p.costPrice || 0)
+      storeVal += sStock * costPrice
+      whVal += wStock * costPrice
       value += pStock * costPrice
 
       // Category count & distribution
@@ -171,7 +179,7 @@ export function DashboardPage() {
       catMap[cat] = (catMap[cat] || 0) + (pStock > 0 ? pStock : 1)
 
       // Low stock check
-      const minStock = Number(p.minStock || 5)
+      const minStock = Number(p.minStock ?? p.minStockThreshold ?? enterpriseSettings?.defaultLowStockThreshold ?? 5)
       if (pStock <= minStock) {
         lowStock.push({ ...p, stock: pStock })
       }
@@ -204,6 +212,8 @@ export function DashboardPage() {
     return {
       totalStockUnits: units,
       totalInventoryValue: value,
+      storesInventoryValue: storeVal,
+      warehousesInventoryValue: whVal,
       categories: totalCats,
       categoryBreakdown: breakdown,
       lowStockItems: lowStock,
@@ -212,7 +222,7 @@ export function DashboardPage() {
       validPricePct: validPct,
       healthyStockPct: healthyPct
     }
-  }, [products, stores, warehouses])
+  }, [products, stores, warehouses, enterpriseSettings?.defaultLowStockThreshold])
 
   const categoryConicGradient = useMemo(() => {
     if (!categoryBreakdown || categoryBreakdown.length === 0) {
@@ -257,6 +267,9 @@ export function DashboardPage() {
     todaySalesTotal,
     todaySalesCount,
     todayGrossProfit,
+    weeklySalesTotal,
+    weeklySalesCount,
+    weeklyGrossProfit,
     monthSalesTotal,
     monthSalesCount,
     monthGrossProfit,
@@ -278,6 +291,10 @@ export function DashboardPage() {
     let todayTotal = 0
     let todayCount = 0
     let todayCost = 0
+
+    let weeklyTotal = 0
+    let weeklyCount = 0
+    let weeklyCost = 0
 
     let monthTotal = 0
     let monthCount = 0
@@ -304,18 +321,20 @@ export function DashboardPage() {
       const saleDateStr = getLocalDateString(saleDate)
       const saleAmount = Number(s.totalAmount ?? s.total ?? 0)
 
-      // Calculate cost of items in this sale
+      // Calculate cost of items in this sale (no 70% fallback guessing)
       let saleCost = 0
       if (Array.isArray(s.items)) {
         s.items.forEach((it) => {
           const qty = Number(it.quantity) || 1
-          const unitPrice = Number(it.price || it.sellingPrice || (saleAmount / qty))
+          if (it.costStatus === 'incomplete') return
+          if (typeof it.totalCost === 'number' && it.totalCost > 0 && it.costStatus === 'priced') {
+            saleCost += it.totalCost
+            return
+          }
           const knownCost = productCostMap.get(it.productId)
-          const unitCost = knownCost && knownCost > 0 ? knownCost : Number(it.costPrice || 0) > 0 ? Number(it.costPrice) : unitPrice * 0.7
+          const unitCost = Number(it.costPrice || 0) > 0 ? Number(it.costPrice) : knownCost && knownCost > 0 ? knownCost : 0
           saleCost += unitCost * qty
         })
-      } else {
-        saleCost = saleAmount * 0.7
       }
 
       // Today
@@ -338,14 +357,18 @@ export function DashboardPage() {
         lastMonthCost += saleCost
       }
 
-      // 7 Days
+      // 7 Days (Weekly)
       const matchDay = daysArr.find((day) => day.dayStr === saleDateStr)
       if (matchDay) {
         matchDay.total += saleAmount
+        weeklyTotal += saleAmount
+        weeklyCost += saleCost
+        weeklyCount += 1
       }
     })
 
     const finalTodayGross = Math.max(0, todayTotal - todayCost)
+    const finalWeeklyGross = Math.max(0, weeklyTotal - weeklyCost)
     const finalMonthGross = Math.max(0, monthTotal - monthCost)
     const finalLastMonthGross = Math.max(0, lastMonthTotal - lastMonthCost)
 
@@ -365,6 +388,9 @@ export function DashboardPage() {
       todaySalesTotal: todayTotal,
       todaySalesCount: todayCount,
       todayGrossProfit: finalTodayGross,
+      weeklySalesTotal: weeklyTotal,
+      weeklySalesCount: weeklyCount,
+      weeklyGrossProfit: finalWeeklyGross,
       monthSalesTotal: monthTotal,
       monthSalesCount: monthCount,
       monthGrossProfit: finalMonthGross,
@@ -375,12 +401,172 @@ export function DashboardPage() {
     }
   }, [sales, productCostMap])
 
+  // Dynamic bar chart data synced to selected salesRange (weekly | daily | monthly | custom)
+  const salesChartBars = useMemo(() => {
+    const now = new Date()
+    const currentYear = now.getFullYear()
+    const currentMonth = now.getMonth()
+    const todayStr = getLocalDateString(now)
+
+    const buildBars = (buckets) => {
+      const maxVal = Math.max(...buckets.map((b) => b.total), 1)
+      return buckets.map((b) => ({
+        label: b.label,
+        value: b.total,
+        heightPct: b.total > 0 ? Math.min(100, Math.max(12, Math.round((b.total / maxVal) * 100))) : 6,
+        isToday: Boolean(b.isHighlight),
+      }))
+    }
+
+    if (salesRange === 'daily') {
+      // Today's sales grouped into 6 time blocks
+      const blocks = [
+        { label: '6–9a', min: 0, max: 9, total: 0 },
+        { label: '9–12p', min: 9, max: 12, total: 0 },
+        { label: '12–3p', min: 12, max: 15, total: 0 },
+        { label: '3–6p', min: 15, max: 18, total: 0 },
+        { label: '6–9p', min: 18, max: 21, total: 0 },
+        { label: '9p+', min: 21, max: 24, total: 0 },
+      ]
+      const currentHour = now.getHours()
+      sales.forEach((s) => {
+        const d = new Date(s.createdAt || s.timestamp || Date.now())
+        if (getLocalDateString(d) !== todayStr) return
+        const h = d.getHours()
+        const amt = Number(s.totalAmount ?? s.total ?? 0)
+        const blk = blocks.find((b) => h >= b.min && h < b.max)
+        if (blk) blk.total += amt
+      })
+      return buildBars(
+        blocks.map((b) => ({
+          ...b,
+          isHighlight: currentHour >= b.min && currentHour < b.max,
+        }))
+      )
+    }
+
+    if (salesRange === 'monthly') {
+      // 12 months of the current year (Jan..Dec), highlighting current month
+      const months = Array.from({ length: 12 }, (_, m) => ({
+        month: m,
+        label: new Date(currentYear, m, 1).toLocaleDateString('en-US', { month: 'short' }),
+        total: 0,
+        isHighlight: m === currentMonth,
+      }))
+      sales.forEach((s) => {
+        const d = new Date(s.createdAt || s.timestamp || Date.now())
+        if (d.getFullYear() === currentYear) {
+          months[d.getMonth()].total += Number(s.totalAmount ?? s.total ?? 0)
+        }
+      })
+      return buildBars(months)
+    }
+
+    if (salesRange === 'custom') {
+      const sDate = new Date(customStartDate)
+      const eDate = new Date(customEndDate)
+      eDate.setHours(23, 59, 59, 999)
+      const spanDays = Math.max(1, Math.ceil((eDate.getTime() - sDate.getTime()) / (1000 * 60 * 60 * 24)))
+
+      if (spanDays > 31) {
+        // Group by month across custom range
+        const monthMap = new Map()
+        sales.forEach((s) => {
+          const d = new Date(s.createdAt || s.timestamp || Date.now())
+          if (d >= sDate && d <= eDate) {
+            const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+            if (!monthMap.has(key)) {
+              monthMap.set(key, {
+                label: d.toLocaleDateString('en-US', { month: 'short' }),
+                total: 0,
+                isHighlight: d.getFullYear() === currentYear && d.getMonth() === currentMonth,
+              })
+            }
+            monthMap.get(key).total += Number(s.totalAmount ?? s.total ?? 0)
+          }
+        })
+        const buckets = Array.from(monthMap.entries())
+          .sort((a, b) => a[0].localeCompare(b[0]))
+          .map(([, v]) => v)
+        return buckets.length > 0 ? buildBars(buckets) : weeklyBarsData
+      }
+
+      // Group by day (up to last 10 days in range so bars stay readable)
+      const dayBuckets = []
+      const cursor = new Date(sDate)
+      while (cursor <= eDate && dayBuckets.length < 14) {
+        const key = getLocalDateString(cursor)
+        dayBuckets.push({
+          key,
+          label: cursor.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          total: 0,
+          isHighlight: key === todayStr,
+        })
+        cursor.setDate(cursor.getDate() + 1)
+      }
+      sales.forEach((s) => {
+        const d = new Date(s.createdAt || s.timestamp || Date.now())
+        if (d >= sDate && d <= eDate) {
+          const key = getLocalDateString(d)
+          const match = dayBuckets.find((b) => b.key === key)
+          if (match) match.total += Number(s.totalAmount ?? s.total ?? 0)
+        }
+      })
+      return dayBuckets.length > 0 ? buildBars(dayBuckets) : weeklyBarsData
+    }
+
+    // Default: weekly (last 7 days)
+    return weeklyBarsData
+  }, [sales, salesRange, customStartDate, customEndDate, weeklyBarsData])
+
   // ─── Modal B: Selected Sales Transactions List (Real Store Sales) ───
   const activeModalSalesList = useMemo(() => {
     const now = new Date()
     const todayStr = getLocalDateString(now)
     const currentYear = now.getFullYear()
     const currentMonth = now.getMonth()
+
+    if (salesRange === 'weekly') {
+      const weekSales = sales.filter((s) => {
+        const d = new Date(s.createdAt || s.timestamp || Date.now())
+        const diffMs = now.getTime() - d.getTime()
+        const diffDays = diffMs / (1000 * 60 * 60 * 24)
+        return diffDays >= -0.2 && diffDays <= 7.2
+      })
+
+      if (weekSales.length > 0) {
+        return {
+          title: "This week's sales detail",
+          subtitle: `Last 7 days · ${weekSales.length} transaction${weekSales.length === 1 ? '' : 's'} recorded`,
+          list: weekSales,
+          isFallback: false
+        }
+      }
+
+      if (sales.length > 0) {
+        const recent = [...sales]
+          .sort((a, b) => {
+            const tA = new Date(a.createdAt || a.timestamp || 0).getTime()
+            const tB = new Date(b.createdAt || b.timestamp || 0).getTime()
+            return tB - tA
+          })
+          .slice(0, 30)
+
+        return {
+          title: "Recent store sales detail",
+          subtitle: `No sales recorded this week yet · Showing ${recent.length} recent transaction${recent.length === 1 ? '' : 's'} from store history`,
+          list: recent,
+          isFallback: true
+        }
+      }
+
+      return {
+        title: "This week's sales detail",
+        subtitle: `Last 7 days · 0 transactions recorded`,
+        list: [],
+        isFallback: false
+      }
+    }
 
     if (salesRange === 'daily') {
       const todaySales = sales.filter((s) => {
@@ -455,6 +641,12 @@ export function DashboardPage() {
 
   // ─── Current Selected Sales Values ───
   const currentSalesDisplay = useMemo(() => {
+    if (salesRange === 'weekly') {
+      return {
+        value: formatCurrency(weeklySalesTotal),
+        sub: `${weeklySalesCount.toLocaleString()} transactions · This Week`
+      }
+    }
     if (salesRange === 'daily') {
       return {
         value: formatCurrency(todaySalesTotal),
@@ -480,7 +672,7 @@ export function DashboardPage() {
       value: formatCurrency(total),
       sub: `${customSales.length.toLocaleString()} transactions · ${customSalesLabel || 'Custom period'}`
     }
-  }, [salesRange, todaySalesTotal, todaySalesCount, monthSalesTotal, monthSalesCount, sales, customStartDate, customEndDate, customSalesLabel])
+  }, [salesRange, weeklySalesTotal, weeklySalesCount, todaySalesTotal, todaySalesCount, monthSalesTotal, monthSalesCount, sales, customStartDate, customEndDate, customSalesLabel])
 
   // ─── Real-Time Restocked Items Calculations ───
   const allRestockedItems = useMemo(() => {
@@ -556,6 +748,24 @@ export function DashboardPage() {
       todayRestockedUnits: units,
       todayRestockedDistinct: distinct,
       todayRestockedItems: todayItems,
+    }
+  }, [allRestockedItems])
+
+  // ─── Weekly Restocked Summary for KPI Card ───
+  const { weeklyRestockedUnits, weeklyRestockedDistinct, weeklyRestockedItems } = useMemo(() => {
+    const now = new Date()
+    const weekItems = allRestockedItems.filter((item) => {
+      const itemDate = new Date(item.date || item.createdAt)
+      const diffMs = now.getTime() - itemDate.getTime()
+      const diffDays = diffMs / (1000 * 60 * 60 * 24)
+      return diffDays >= -0.2 && diffDays <= 7.2
+    })
+    const units = weekItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
+    const distinct = new Set(weekItems.map((it) => it.productId || it.productName)).size
+    return {
+      weeklyRestockedUnits: units,
+      weeklyRestockedDistinct: distinct,
+      weeklyRestockedItems: weekItems,
     }
   }, [allRestockedItems])
 
@@ -688,6 +898,9 @@ export function DashboardPage() {
 
   // Active period label for expenses
   const expensesPeriodLabel = useMemo(() => {
+    if (profitRange === 'thisYear') {
+      return `Year ${new Date().getFullYear()}`
+    }
     if (profitRange === 'lastMonth') {
       return prevMonthName
     }
@@ -706,6 +919,13 @@ export function DashboardPage() {
     const prevMonthDate = new Date(currentYear, currentMonth - 1, 1)
     const prevYear = prevMonthDate.getFullYear()
     const prevMonth = prevMonthDate.getMonth()
+
+    if (profitRange === 'thisYear') {
+      return allOperationalExpenses.filter((e) => {
+        const d = new Date(e.date || e.createdAt)
+        return !isNaN(d.getTime()) && d.getFullYear() === currentYear
+      })
+    }
 
     if (profitRange === 'lastMonth') {
       return allOperationalExpenses.filter((e) => {
@@ -730,6 +950,94 @@ export function DashboardPage() {
       return !isNaN(d.getTime()) && d.getFullYear() === currentYear && d.getMonth() === currentMonth
     })
   }, [allOperationalExpenses, profitRange, customStartDate, customEndDate])
+
+  // ─── Live FIFO Profit & Incomplete Cost Analytics (Aligned to profitRange) ───
+  const profitAnalytics = useMemo(() => {
+    const now = new Date()
+    const currentYear = now.getFullYear()
+    const currentMonth = now.getMonth()
+    const prevMonthDate = new Date(currentYear, currentMonth - 1, 1)
+    const prevYear = prevMonthDate.getFullYear()
+    const prevMonth = prevMonthDate.getMonth()
+
+    const periodSales = sales.filter((s) => {
+      const d = new Date(s.createdAt || s.timestamp || Date.now())
+      if (isNaN(d.getTime())) return false
+      if (profitRange === 'thisYear') {
+        return d.getFullYear() === currentYear
+      }
+      if (profitRange === 'lastMonth') {
+        return d.getFullYear() === prevYear && d.getMonth() === prevMonth
+      }
+      if (profitRange === 'custom') {
+        const sDate = new Date(customStartDate)
+        const eDate = new Date(customEndDate)
+        eDate.setHours(23, 59, 59, 999)
+        return d >= sDate && d <= eDate
+      }
+      return d.getFullYear() === currentYear && d.getMonth() === currentMonth
+    })
+
+    let confirmedRevenue = 0
+    let confirmedCogs = 0
+    let incompleteItemsCount = 0
+    let incompleteRevenue = 0
+
+    periodSales.forEach((s) => {
+      if (!Array.isArray(s.items)) return
+      s.items.forEach((it) => {
+        const qty = Number(it.quantity) || 1
+        const lineRevenue = Number(it.subtotal ?? (Number(it.price || it.sellingPrice || 0) * qty))
+
+        if (it.costStatus === 'incomplete') {
+          incompleteItemsCount += 1
+          incompleteRevenue += lineRevenue
+          return
+        }
+
+        if (typeof it.totalCost === 'number' && it.totalCost > 0 && it.costStatus === 'priced') {
+          confirmedRevenue += lineRevenue
+          confirmedCogs += it.totalCost
+          return
+        }
+
+        const itemCost = Number(it.costPrice || 0)
+        const knownCost = itemCost > 0 ? itemCost : (productCostMap.get(it.productId) || 0)
+        if (knownCost > 0) {
+          confirmedRevenue += lineRevenue
+          confirmedCogs += knownCost * qty
+        } else {
+          incompleteItemsCount += 1
+          incompleteRevenue += lineRevenue
+        }
+      })
+    })
+
+    // Exclude 'Inventory restock' from operating expenses so restock cash outflows aren't double-counted with COGS
+    const operatingExpenses = filteredExpenses
+      .filter((e) => e.category !== 'Inventory restock')
+      .reduce((sum, e) => sum + (Number(e.amount) || 0), 0)
+
+    const confirmedGrossProfit = confirmedRevenue - confirmedCogs
+    const confirmedNetProfit = confirmedGrossProfit - operatingExpenses
+    const marginPct = confirmedRevenue > 0 ? Math.round((confirmedNetProfit / confirmedRevenue) * 100) : 0
+    const clampedRingPct = Math.max(0, Math.min(100, marginPct))
+    const ringCircumference = 251.32
+    const ringOffset = ringCircumference - (ringCircumference * clampedRingPct) / 100
+
+    return {
+      confirmedRevenue,
+      confirmedCogs,
+      operatingExpenses,
+      confirmedGrossProfit,
+      confirmedNetProfit,
+      marginPct,
+      ringCircumference,
+      ringOffset,
+      incompleteItemsCount,
+      incompleteRevenue,
+    }
+  }, [sales, filteredExpenses, profitRange, customStartDate, customEndDate, productCostMap])
 
   // ─── Real-Time Expense Breakdown & Conic Gradient ───
   const { totalExpenses, expenseCategoriesBreakdown, conicGradientStyle } = useMemo(() => {
@@ -794,37 +1102,154 @@ export function DashboardPage() {
     }
   }, [])
 
-  // ─── Save Purchase Price Handler ───
-  const handleSavePurchasePrice = async (e) => {
-    e.preventDefault()
-    if (!selectedProductForPrice) return
-    const priceNum = parseFloat(newPurchasePriceInput)
-    if (isNaN(priceNum) || priceNum < 0) {
-      toast.warning('Invalid Price', 'Please enter a valid purchase price.')
+  // ─── Proactive Prompt for Missing Purchase Prices on Load ───
+  useEffect(() => {
+    try {
+      const snoozeUntil = localStorage.getItem('omestock_snooze_price_notice_until')
+      if (snoozeUntil && Date.now() < Number(snoozeUntil)) {
+        return
+      }
+    } catch {}
+
+    if ((itemsNeedingPrice && itemsNeedingPrice.length > 0) || (pendingCostBatches && pendingCostBatches.length > 0)) {
+      const timer = setTimeout(() => {
+        setShowPricePrompt(true)
+      }, 700)
+      return () => clearTimeout(timer)
+    }
+  }, [itemsNeedingPrice?.length, pendingCostBatches?.length])
+
+  const handleDismissPricePrompt = () => {
+    setShowPricePrompt(false)
+    if (dontShowAgainChecked) {
+      try {
+        const until = Date.now() + 24 * 60 * 60 * 1000
+        localStorage.setItem('omestock_snooze_price_notice_until', String(until))
+      } catch {}
+    }
+  }
+
+  // ─── Purchase Price Modal Handlers & Filtered List ───
+  const filteredItemsNeedingPrice = useMemo(() => {
+    if (!priceSearchQuery.trim()) return itemsNeedingPrice
+    const q = priceSearchQuery.toLowerCase().trim()
+    return itemsNeedingPrice.filter(
+      (p) =>
+        p.name?.toLowerCase().includes(q) ||
+        p.code?.toLowerCase().includes(q) ||
+        p.category?.toLowerCase().includes(q)
+    )
+  }, [itemsNeedingPrice, priceSearchQuery])
+
+  const enteredPricesCount = useMemo(() => {
+    let count = 0
+    itemsNeedingPrice.forEach((p) => {
+      const val = priceInputs[p.id] ?? priceInputs[p._id]
+      if (val !== undefined && val !== '' && !isNaN(parseFloat(val)) && parseFloat(val) >= 1) {
+        count++
+      }
+    })
+    return count
+  }, [itemsNeedingPrice, priceInputs])
+
+  const handleSaveItemPrice = async (product) => {
+    const rawVal = priceInputs[product.id] ?? priceInputs[product._id] ?? ''
+    const priceNum = parseFloat(rawVal)
+    if (isNaN(priceNum) || priceNum < 1) {
+      toast.warning('Invalid Price', `Please enter a valid purchase price for "${product.name}" (minimum 1.00 ETB).`)
+      return
+    }
+
+    const prodId = product._id || product.id
+    try {
+      setSavingPriceIds((prev) => ({ ...prev, [prodId]: true }))
+      await updateProduct(prodId, { costPrice: priceNum }, currentUser)
+      toast.success(
+        'Purchase Price Updated',
+        `Set cost price of "${product.name}" to ${formatCurrency(priceNum)}.`
+      )
+      setPriceInputs((prev) => {
+        const next = { ...prev }
+        delete next[product.id]
+        delete next[product._id]
+        return next
+      })
+    } catch (err) {
+      console.error(err)
+      toast.error('Update Failed', `Failed to save purchase price for "${product.name}". Please try again.`)
+    } finally {
+      setSavingPriceIds((prev) => ({ ...prev, [prodId]: false }))
+    }
+  }
+
+  const handleSaveAllEnteredPrices = async () => {
+    const itemsToSave = []
+    itemsNeedingPrice.forEach((p) => {
+      const rawVal = priceInputs[p.id] ?? priceInputs[p._id]
+      if (rawVal !== undefined && rawVal !== '') {
+        const priceNum = parseFloat(rawVal)
+        if (!isNaN(priceNum) && priceNum >= 1) {
+          itemsToSave.push({ product: p, costPrice: priceNum })
+        }
+      }
+    })
+
+    if (itemsToSave.length === 0) {
+      toast.warning('No Valid Prices', 'Please enter at least one valid purchase price (≥ 1.00 ETB) to save.')
       return
     }
 
     try {
-      setIsSavingPrice(true)
-      await updateProduct(
-        selectedProductForPrice.id,
-        { costPrice: priceNum },
-        currentUser
-      )
+      setIsSavingAllPrices(true)
+      let savedCount = 0
+      for (const item of itemsToSave) {
+        const prodId = item.product._id || item.product.id
+        await updateProduct(prodId, { costPrice: item.costPrice }, currentUser)
+        savedCount++
+      }
       toast.success(
-        'Purchase Price Updated',
-        `Set cost price of "${selectedProductForPrice.name}" to ${formatCurrency(priceNum)}.`
+        'Purchase Prices Saved',
+        `Successfully updated cost prices for ${savedCount} product${savedCount === 1 ? '' : 's'}.`
       )
-      setActiveModal(null)
-      setSelectedProductForPrice(null)
-      setNewPurchasePriceInput('')
+      setPriceInputs({})
     } catch (err) {
       console.error(err)
-      toast.error('Update Failed', 'Failed to save purchase price. Please try again.')
+      toast.error('Save Incomplete', 'Some items failed to update. Please check and try again.')
     } finally {
-      setIsSavingPrice(false)
+      setIsSavingAllPrices(false)
     }
   }
+
+  const handleRequestClosePriceModal = () => {
+    if (itemsNeedingPrice.length > 0) {
+      setShowExitPriceConfirm(true)
+    } else {
+      setActiveModal(null)
+      setShowExitPriceConfirm(false)
+    }
+  }
+
+  const handleConfirmExitPriceModal = () => {
+    setShowExitPriceConfirm(false)
+    setActiveModal(null)
+  }
+
+  // Close modals on Escape key with safety check for incomplete prices
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (showExitPriceConfirm) {
+          setShowExitPriceConfirm(false)
+        } else if (activeModal === 'setPriceList') {
+          handleRequestClosePriceModal()
+        } else {
+          setActiveModal(null)
+        }
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [activeModal, showExitPriceConfirm, itemsNeedingPrice])
 
   // ─── Real-Time Add Expense Handler (Convex Mutation) ───
   const handleAddExpense = async (e) => {
@@ -910,7 +1335,7 @@ export function DashboardPage() {
             productCode: prod.code || undefined,
             category: prod.category || 'General',
             quantity: qty,
-            costPerUnit: newRestockCost !== '' ? parseFloat(newRestockCost) : (prod.costPrice || 0),
+            costPerUnit: newRestockCost !== '' ? parseFloat(newRestockCost) : 0,
             sellingPrice: newRestockSelling !== '' ? parseFloat(newRestockSelling) : (prod.sellingPrice || 0),
             unit: prod.unit || 'Piece',
           },
@@ -987,31 +1412,51 @@ export function DashboardPage() {
   return (
     <div className="dashboard-page">
 
-      {/* ================= KPI ROW ================= */}
-      <section className="kpi-row">
+      {/* ================= TOP FOCUS: INVENTORY VALUE & PROFIT ================= */}
+      <section className="focus-grid">
 
-        {/* 1. Inventory value */}
-        <article className="card kpi">
+        {/* 1. Total Inventory Value (Main Focus Left) */}
+        <article
+          className="card focus-card kpi-clickable"
+          role="button"
+          tabIndex={0}
+          onClick={() => setActiveModal('stock')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              setActiveModal('stock')
+            }
+          }}
+          aria-label="Open inventory stock details"
+        >
           <div className="kpi-head">
             <span className="kpi-label">Total inventory value</span>
             <span className="icon-badge green">
               <Banknote className="w-4 h-4" />
             </span>
           </div>
-          <div className="kpi-value">
-            {formatCurrency(totalInventoryValue)}
-          </div>
-          <div className="kpi-sub">
-            <span className="trend up">
-              <TrendingUp className="w-3 h-3" /> Live
-            </span>
-            <span>real-time valuation</span>
+          <div>
+            <div className="focus-value tabular-nums">
+              {formatCurrency(totalInventoryValue)}
+            </div>
+            <div className="kpi-sub mt-2 tabular-nums">
+              <span className="trend up">
+                <TrendingUp className="w-3 h-3" /> Live
+              </span>
+              <span>
+                Stores: <strong className="text-ink-primary">{formatCurrency(storesInventoryValue)}</strong>
+              </span>
+              <span>&bull;</span>
+              <span>
+                Warehouse: <strong className="text-ink-primary">{formatCurrency(warehousesInventoryValue)}</strong>
+              </span>
+            </div>
           </div>
           <svg className="sparkline" viewBox="0 0 260 64" preserveAspectRatio="none" aria-hidden="true">
             <defs>
               <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#059669" stopOpacity="0.30" />
-                <stop offset="100%" stopColor="#059669" stopOpacity="0" />
+                <stop offset="0%" stopColor="var(--status-success-text)" stopOpacity="0.30" />
+                <stop offset="100%" stopColor="var(--status-success-text)" stopOpacity="0" />
               </linearGradient>
             </defs>
             <path
@@ -1021,7 +1466,7 @@ export function DashboardPage() {
             <path
               d="M0,46 L26,40 L52,44 L78,31 L104,35 L130,23 L156,27 L182,16 L208,21 L234,10 L260,7"
               fill="none"
-              stroke="#059669"
+              stroke="var(--status-success-text)"
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -1029,12 +1474,120 @@ export function DashboardPage() {
             />
           </svg>
           <div className="kpi-foot">
-            <Boxes className="w-3.5 h-3.5 text-slate-400" />
-            <span>
-              {products.length.toLocaleString()} items &bull; {categories.length} categories
-            </span>
+            <div className="flex items-center gap-1.5">
+              <Boxes className="w-3.5 h-3.5 text-ink-muted" />
+              <span>
+                {products.length.toLocaleString()} items &bull; {categories.length} categories
+              </span>
+            </div>
+            <ArrowRight className="w-3.5 h-3.5 text-status-success-text" />
           </div>
         </article>
+
+        {/* 2. Confirmed Net Profit (Main Focus Right) */}
+        <article className="card focus-card">
+          <div className="kpi-head flex-wrap gap-2">
+            <div>
+              <span className="kpi-label">Net profit</span>
+              <p className="text-xs text-ink-muted mt-0.5">{expensesPeriodLabel}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="pills sm" role="tablist" aria-label="Profit period">
+                <button
+                  type="button"
+                  className={`pill ${profitRange === 'gross' || profitRange === 'thisMonth' ? 'active' : ''}`}
+                  onClick={() => setProfitRange('gross')}
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  className={`pill ${profitRange === 'lastMonth' ? 'active' : ''}`}
+                  onClick={() => setProfitRange('lastMonth')}
+                >
+                  Last Mo
+                </button>
+                <button
+                  type="button"
+                  className={`pill ${profitRange === 'thisYear' ? 'active' : ''}`}
+                  onClick={() => setProfitRange('thisYear')}
+                >
+                  Yearly
+                </button>
+                <button
+                  type="button"
+                  className={`pill ${profitRange === 'custom' ? 'active' : ''}`}
+                  onClick={() => {
+                    setDateTarget('profit')
+                    setActiveModal('date')
+                  }}
+                >
+                  Custom
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="kpi-body items-center">
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="focus-value tabular-nums">
+                {formatCurrency(profitAnalytics.confirmedNetProfit)}
+              </div>
+              <div className="kpi-sub mt-2 tabular-nums">
+                <span>
+                  Gross: <strong className="text-ink-primary">{formatCurrency(profitAnalytics.confirmedGrossProfit)}</strong>
+                </span>
+                <span>&bull;</span>
+                <span>
+                  OpEx: <strong className="text-ink-primary">{formatCurrency(profitAnalytics.operatingExpenses)}</strong>
+                </span>
+              </div>
+              {(profitAnalytics.incompleteItemsCount > 0 || pendingCostBatches.length > 0) && (
+                <div className="mt-2.5">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/batch-pricing')}
+                    className="badge warn cursor-pointer hover:opacity-90"
+                  >
+                    <AlertTriangle className="w-3 h-3" />
+                    {pendingCostBatches.length > 0
+                      ? `${pendingCostBatches.length} batch${pendingCostBatches.length === 1 ? '' : 'es'} need price`
+                      : `${profitAnalytics.incompleteItemsCount} sold item${profitAnalytics.incompleteItemsCount === 1 ? '' : 's'} unpriced`}
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="ring-wrap r116 shrink-0">
+              <svg viewBox="0 0 100 100">
+                <circle className="ring-track" cx="50" cy="50" r="40" />
+                <circle
+                  className={`ring-progress ${profitAnalytics.confirmedNetProfit >= 0 ? 'green' : 'red'}`}
+                  cx="50"
+                  cy="50"
+                  r="40"
+                  style={{
+                    strokeDasharray: profitAnalytics.ringCircumference,
+                    strokeDashoffset: profitAnalytics.ringOffset
+                  }}
+                />
+              </svg>
+              <div className="ring-center">
+                <strong className="tabular-nums">{profitAnalytics.marginPct}%</strong>
+                <span>margin</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="kpi-foot">
+            <span> &bull; {formatCurrency(profitAnalytics.confirmedRevenue)} confirmed rev</span>
+            <TrendingUp className="w-3.5 h-3.5 text-status-success-text" />
+          </div>
+        </article>
+
+      </section>
+
+      {/* ================= SECONDARY KPI ROW ================= */}
+      <section className="kpi-row-3">
 
         {/* 2. Total stock (Clickable -> Opens Modal A) */}
         <article
@@ -1058,7 +1611,7 @@ export function DashboardPage() {
           </div>
           <div className="kpi-body">
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="kpi-value">
+              <div className="kpi-value tabular-nums">
                 {totalStockUnits.toLocaleString()} <span className="unit">units</span>
               </div>
               <div className="kpi-sub" style={{ marginTop: '8px' }}>
@@ -1082,84 +1635,151 @@ export function DashboardPage() {
                 />
               </svg>
               <div className="ring-center">
-                <strong>{healthyStockPct}%</strong>
+                <strong className="tabular-nums">{healthyStockPct}%</strong>
                 <span>healthy</span>
               </div>
             </div>
           </div>
           <div className="kpi-foot">
             <span>Open stock details</span>
-            <ArrowRight className="w-3 h-3 text-emerald-700" />
+            <ArrowRight className="w-3 h-3 text-status-success-text" />
           </div>
         </article>
 
-        {/* 3. Restocked today (Clickable -> Opens Modal G) */}
+        {/* 3. Restocked this week (Clickable -> Opens Modal G, with toggle for Today) */}
         <article
           className="card kpi kpi-clickable"
           role="button"
           tabIndex={0}
           onClick={() => {
-            setRestockRange('daily')
             setActiveModal('restockList')
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault()
-              setRestockRange('daily')
               setActiveModal('restockList')
             }
           }}
           aria-label="Open restocked items"
         >
-          <div className="kpi-head">
-            <span className="kpi-label">Restocked today</span>
-            <span className="icon-badge green">
-              <ArrowDownToLine className="w-4 h-4" />
-            </span>
+          <div className="kpi-head flex items-center justify-between">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="kpi-label truncate">
+                {restockRange === 'weekly' ? 'Restocked this week' : 'Restocked today'}
+              </span>
+              <span className="icon-badge green shrink-0">
+                <ArrowDownToLine className="w-4 h-4" />
+              </span>
+            </div>
+
+            {/* Quick Toggle for This Week / Today */}
+            <div
+              className="inline-flex items-center p-0.5 bg-subtle rounded-lg text-[11px] font-semibold text-ink-secondary border border-border shrink-0"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={() => setRestockRange('weekly')}
+                className={`px-2 py-0.5 rounded-md transition-all cursor-pointer ${
+                  restockRange === 'weekly'
+                    ? 'bg-surface text-status-success-text shadow-2xs font-bold'
+                    : 'text-ink-secondary hover:text-ink-primary'
+                }`}
+                title="View restocks from this week (last 7 days)"
+              >
+                Week
+              </button>
+              <button
+                type="button"
+                onClick={() => setRestockRange('daily')}
+                className={`px-2 py-0.5 rounded-md transition-all cursor-pointer ${
+                  restockRange === 'daily'
+                    ? 'bg-surface text-status-success-text shadow-2xs font-bold'
+                    : 'text-ink-secondary hover:text-ink-primary'
+                }`}
+                title="View restocks from today"
+              >
+                Today
+              </button>
+            </div>
           </div>
           <div className="kpi-body">
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="kpi-value text-emerald-700">
-                {todayRestockedUnits > 0 ? `+${todayRestockedUnits.toLocaleString()}` : '0'}{' '}
+              <div className="kpi-value text-status-success-text">
+                {restockRange === 'weekly'
+                  ? weeklyRestockedUnits > 0
+                    ? `+${weeklyRestockedUnits.toLocaleString()}`
+                    : '0'
+                  : todayRestockedUnits > 0
+                  ? `+${todayRestockedUnits.toLocaleString()}`
+                  : '0'}{' '}
                 <span className="unit">units</span>
               </div>
               <div className="kpi-sub" style={{ marginTop: '8px' }}>
-                {todayRestockedDistinct > 0 ? (
+                {restockRange === 'weekly' ? (
+                  weeklyRestockedDistinct > 0 ? (
+                    <span className="trend up">
+                      <TrendingUp className="w-3 h-3" /> {weeklyRestockedDistinct} product{weeklyRestockedDistinct === 1 ? '' : 's'}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-ink-muted font-medium">0 items received this week</span>
+                  )
+                ) : todayRestockedDistinct > 0 ? (
                   <span className="trend up">
                     <TrendingUp className="w-3 h-3" /> {todayRestockedDistinct} product{todayRestockedDistinct === 1 ? '' : 's'}
                   </span>
                 ) : (
-                  <span className="text-xs text-slate-400 font-medium">0 items received today</span>
+                  <span className="text-xs text-ink-muted font-medium">0 items received today</span>
                 )}
               </div>
             </div>
           </div>
           <div className="kpi-foot">
             <span>
-              {todayRestockedItems.length > 0
-                ? `${todayRestockedItems.length} intake${todayRestockedItems.length === 1 ? '' : 's'} recorded`
+              {restockRange === 'weekly'
+                ? weeklyRestockedItems.length > 0
+                  ? `${weeklyRestockedItems.length} intake${weeklyRestockedItems.length === 1 ? '' : 's'} recorded this week`
+                  : 'Open restock details'
+                : todayRestockedItems.length > 0
+                ? `${todayRestockedItems.length} intake${todayRestockedItems.length === 1 ? '' : 's'} recorded today`
                 : 'Open restock details'}
             </span>
-            <ArrowRight className="w-3 h-3 text-emerald-700" />
+            <ArrowRight className="w-3 h-3 text-status-success-text" />
           </div>
         </article>
 
-        {/* 4. Required purchase price */}
-        <article className="card kpi">
-          <div className="kpi-head">
+        {/* 4. Required purchase price (Opens dedicated Batch Pricing Page) */}
+        <article
+          className="card kpi kpi-clickable"
+          role="button"
+          tabIndex={0}
+          onClick={() => navigate('/batch-pricing')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              navigate('/batch-pricing')
+            }
+          }}
+          aria-label="Open Batch Purchase Pricing page"
+        >
+          <div className="kpi-head flex items-center justify-between">
             <span className="kpi-label">
               Required purchase price <em className="asterisk">*</em>
             </span>
-            <span className="icon-badge amber">
-              <AlertTriangle className="w-4 h-4" />
+            <span className={`icon-badge ${pendingCostBatches.length === 0 && itemsNeedingPrice.length === 0 ? 'green' : 'amber'}`}>
+              {pendingCostBatches.length === 0 && itemsNeedingPrice.length === 0 ? (
+                <CheckCircle2 className="w-4 h-4 text-status-success-text" />
+              ) : (
+                <AlertTriangle className="w-4 h-4" />
+              )}
             </span>
           </div>
           <div className="kpi-body">
-            <div className="ring-wrap r80">
+            <div className="ring-wrap r80 shrink-0">
               <svg viewBox="0 0 100 100">
                 <circle className="ring-track" cx="50" cy="50" r="40" />
                 <circle
-                  className="ring-progress amber"
+                  className={`ring-progress ${pendingCostBatches.length === 0 && itemsNeedingPrice.length === 0 ? 'green' : 'amber'}`}
                   cx="50"
                   cy="50"
                   r="40"
@@ -1174,35 +1794,47 @@ export function DashboardPage() {
                 <span>valid</span>
               </div>
             </div>
-            <div className="mini-list">
-              {itemsNeedingPrice.length === 0 ? (
-                <div className="py-2 text-xs text-emerald-600 font-medium flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                  <span>All items have valid cost prices</span>
+            <div className="flex-1 pl-3 min-w-0 flex flex-col justify-center">
+              {pendingCostBatches.length === 0 && itemsNeedingPrice.length === 0 ? (
+                <div className="space-y-1">
+                  <div className="text-xs text-status-success-text font-bold flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-status-success-text shrink-0" />
+                    <span>All batch prices set</span>
+                  </div>
+                  <p className="text-[11px] text-ink-muted leading-tight">
+                    Click to review or edit any restock batch price.
+                  </p>
                 </div>
               ) : (
-                itemsNeedingPrice.slice(0, 3).map((p, idx) => (
-                  <div key={p.id || idx} className="mini-row">
-                    <span className="mini-name">
-                      <Package className="w-3 h-3 text-slate-400" />
-                      <span className="truncate">{p.name}</span>
-                    </span>
-                    <span className={`mini-price ${!p.costPrice || p.costPrice < 1 ? 'miss' : ''}`}>
-                      {p.costPrice && p.costPrice >= 1 ? formatCurrency(p.costPrice) : '—'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedProductForPrice(p)
-                        setNewPurchasePriceInput(p.costPrice ? String(p.costPrice) : '')
-                        setActiveModal('setPrice')
-                      }}
-                      className="pill-btn js-set-price"
-                    >
-                      Set price
-                    </button>
+                <div className="space-y-2">
+                  <div>
+                    <div className="text-xs font-bold text-status-warning-text flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 text-status-warning-text shrink-0" />
+                      <span>
+                        {pendingCostBatches.length > 0
+                          ? `${pendingCostBatches.length} batch${pendingCostBatches.length === 1 ? '' : 'es'} need price`
+                          : `${itemsNeedingPrice.length} item${itemsNeedingPrice.length === 1 ? '' : 's'} missing price`}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-ink-secondary leading-tight mt-0.5">
+                      Profit waits until restock batch purchase prices are set.
+                    </p>
                   </div>
-                ))
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      navigate('/batch-pricing')
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-status-warning-bg text-status-warning-text border border-border font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer active:scale-95"
+                    title="Open Batch Purchase Pricing page"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>
+                      Set Batch Prices ({pendingCostBatches.length > 0 ? pendingCostBatches.length : itemsNeedingPrice.length})
+                    </span>
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -1210,6 +1842,7 @@ export function DashboardPage() {
             <span>
               {validPriceCount} of {products.length} items have a valid purchase price
             </span>
+            <ArrowRight className="w-3 h-3 text-status-warning-text" />
           </div>
         </article>
 
@@ -1218,7 +1851,7 @@ export function DashboardPage() {
       {/* ================= MAIN GRID ================= */}
       <section className="main-grid">
 
-        {/* ---- Daily sales (Clickable -> Opens Modal B) ---- */}
+        {/* ---- Weekly / Daily Sales Card (Clickable -> Opens Modal B) ---- */}
         <article
           className="card sales-card"
           role="button"
@@ -1233,14 +1866,37 @@ export function DashboardPage() {
               setActiveModal('sales')
             }
           }}
-          aria-label="Open today's sales detail"
+          aria-label="Open sales detail"
         >
           <div className="card-head" style={{ marginBottom: 0 }}>
             <div>
-              <h2>Daily sales</h2>
-              <p className="sub">Last 7 days performance</p>
+              <h2>
+                {salesRange === 'weekly'
+                  ? 'Weekly sales'
+                  : salesRange === 'daily'
+                  ? 'Daily sales'
+                  : salesRange === 'monthly'
+                  ? 'Monthly sales'
+                  : 'Custom sales'}
+              </h2>
+              <p className="sub">
+                {salesRange === 'weekly'
+                  ? 'Last 7 days performance'
+                  : salesRange === 'daily'
+                  ? `${currentDateLong} performance`
+                  : salesRange === 'monthly'
+                  ? 'This month performance'
+                  : (customSalesLabel || 'Custom period')}
+              </p>
             </div>
             <div className="pills" id="salesFilters" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className={`pill ${salesRange === 'weekly' ? 'active' : ''}`}
+                onClick={() => setSalesRange('weekly')}
+              >
+                Weekly
+              </button>
               <button
                 type="button"
                 className={`pill ${salesRange === 'daily' ? 'active' : ''}`}
@@ -1282,7 +1938,7 @@ export function DashboardPage() {
           </div>
 
           <div className="bars" id="salesBars">
-            {weeklyBarsData.map((bar, idx) => (
+            {salesChartBars.map((bar, idx) => (
               <div key={idx} className="bar-col">
                 <div className="bar-track">
                   <div
@@ -1297,14 +1953,14 @@ export function DashboardPage() {
           </div>
         </article>
 
-        {/* ---- Expenses & profit ---- */}
+        {/* ---- Operating Expenses ---- */}
         <article className="card exp-card">
           <div className="card-head" style={{ marginBottom: 0 }}>
             <div>
-              <h2>Expenses &amp; profit</h2>
+              <h2>Operating expenses</h2>
               <p className="sub">{expensesPeriodLabel}</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {filteredExpenses.length > 0 && (
                 <button
                   type="button"
@@ -1338,15 +1994,15 @@ export function DashboardPage() {
             >
               <div className="donut" style={{ background: conicGradientStyle }}>
                 <div className="donut-hole">
-                  <strong>{formatCurrency(totalExpenses)}</strong>
+                  <strong className="tabular-nums">{formatCurrency(totalExpenses)}</strong>
                   <span>expenses</span>
                 </div>
               </div>
             </div>
             {expenseCategoriesBreakdown.length === 0 ? (
-              <div className="flex-1 py-2 text-slate-400 space-y-1">
-                <p className="text-xs font-semibold text-slate-600">No expenses recorded for {expensesPeriodLabel}</p>
-                <p className="text-[11.5px] text-slate-400">
+              <div className="flex-1 py-2 text-ink-muted space-y-1">
+                <p className="text-xs font-semibold text-ink-secondary">No expenses recorded for {expensesPeriodLabel}</p>
+                <p className="text-[11.5px] text-ink-muted">
                   Click <b>+ Add expense</b> to record store rent, utilities, restocking, or packaging overhead in real time.
                 </p>
               </div>
@@ -1358,132 +2014,20 @@ export function DashboardPage() {
               >
                 {expenseCategoriesBreakdown.map((item, idx) => (
                   <li key={idx}>
-                    <span className={`dot ${item.colorClass}`} />
+                    <span className="dot" style={{ backgroundColor: item.colorHex }} />
                     <span className="lg-name">{item.name}</span>
-                    <span className="lg-val">{formatCurrency(item.amount)}</span>
+                    <span className="text-[11px] font-semibold text-ink-muted tabular-nums">{item.pct}%</span>
+                    <span className="lg-val tabular-nums">{formatCurrency(item.amount)}</span>
                   </li>
                 ))}
               </ul>
             )}
           </div>
-
-          <div className="profit-box">
-            <div className="ring-wrap r104">
-              <svg viewBox="0 0 100 100">
-                <circle className="ring-track" cx="50" cy="50" r="40" />
-                <circle
-                  className="ring-progress green"
-                  cx="50"
-                  cy="50"
-                  r="40"
-                  style={{
-                    strokeDasharray: 251.32,
-                    strokeDashoffset: 251.32
-                  }}
-                />
-              </svg>
-              <div className="ring-center">
-                <strong>0%</strong>
-                <span>margin</span>
-              </div>
-            </div>
-            <div className="profit-info">
-              <div className="profit-head">
-                <div className="flex items-center gap-2">
-                  <span className="lbl">Profit</span>
-                  <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200 rounded-full">
-                    Coming Soon
-                  </span>
-                </div>
-              </div>
-              <div className="big-value">0.00 ETB</div>
-              <div className="sub">Automated profit analytics &amp; margin calculation coming soon</div>
-            </div>
-          </div>
         </article>
 
       </section>
 
-      {/* ================= REQUIRED PURCHASE PRICE SECTION ================= */}
-      <section className="card required-section">
-        <div className="card-head" style={{ marginBottom: 0 }}>
-          <div>
-            <h2>
-              Required purchase price <em className="asterisk">*</em>
-            </h2>
-            <p className="sub">Items missing a valid purchase price (must be &ge; 1.00 ETB)</p>
-          </div>
-          <span className="badge warn warn-lg">
-            <AlertTriangle className="w-3.5 h-3.5" />
-            <span>Action needed</span>
-          </span>
-        </div>
 
-        <div className="req-body">
-          <div className="ring-wrap r116">
-            <svg viewBox="0 0 100 100">
-              <circle className="ring-track" cx="50" cy="50" r="40" />
-              <circle
-                className="ring-progress amber"
-                cx="50"
-                cy="50"
-                r="40"
-                style={{
-                  strokeDasharray: 251.32,
-                  strokeDashoffset: 251.32 * (1 - validPricePct / 100)
-                }}
-              />
-            </svg>
-            <div className="ring-center">
-              <strong>
-                {validPriceCount}
-                <span style={{ fontSize: '13px', color: '#8fa2bd' }}>/{products.length}</span>
-              </strong>
-              <span>set</span>
-            </div>
-          </div>
-
-          <div className="req-cards">
-            {itemsNeedingPrice.length === 0 ? (
-              <div className="w-full py-8 text-center text-slate-500 bg-emerald-50/50 rounded-2xl border border-emerald-100 flex flex-col items-center justify-center gap-2">
-                <CheckCircle2 className="w-6 h-6 text-emerald-600" />
-                <span className="text-sm font-semibold text-emerald-800">All products have a valid cost/purchase price!</span>
-                <span className="text-xs text-slate-500">Gross and net profit calculations are operating with 100% data coverage.</span>
-              </div>
-            ) : (
-              itemsNeedingPrice.slice(0, 6).map((p, idx) => (
-                <div key={p.id || idx} className="req-card">
-                  <div className="req-icon">
-                    <Package className="w-5 h-5" />
-                  </div>
-                  <div className="req-info">
-                    <span className="req-name">{p.name}</span>
-                    <span className="req-price">
-                      Current:{' '}
-                      {p.costPrice && p.costPrice >= 1 ? (
-                        <b>{formatCurrency(p.costPrice)}</b>
-                      ) : (
-                        <b className="bad">missing</b>
-                      )}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedProductForPrice(p)
-                      setNewPurchasePriceInput(p.costPrice ? String(p.costPrice) : '')
-                      setActiveModal('setPrice')
-                    }}
-                    className="btn-solid js-set-price"
-                  >
-                    Set purchase price
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </section>
 
       {/* ================= MODAL A · STOCK DETAILS ================= */}
       {activeModal === 'stock' && (
@@ -1579,18 +2123,53 @@ export function DashboardPage() {
             <h3>{activeModalSalesList.title}</h3>
             <p className="modal-sub">{activeModalSalesList.subtitle}</p>
 
+            {/* Quick Filter Pills inside Sales Modal */}
+            <div className="pills my-3">
+              <button
+                type="button"
+                className={`pill ${salesRange === 'weekly' ? 'active' : ''}`}
+                onClick={() => setSalesRange('weekly')}
+              >
+                Weekly
+              </button>
+              <button
+                type="button"
+                className={`pill ${salesRange === 'daily' ? 'active' : ''}`}
+                onClick={() => setSalesRange('daily')}
+              >
+                Daily
+              </button>
+              <button
+                type="button"
+                className={`pill ${salesRange === 'monthly' ? 'active' : ''}`}
+                onClick={() => setSalesRange('monthly')}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                className={`pill ${salesRange === 'custom' ? 'active' : ''}`}
+                onClick={() => {
+                  setDateTarget('sales')
+                  setActiveModal('date')
+                }}
+              >
+                Custom Date
+              </button>
+            </div>
+
             {activeModalSalesList.isFallback && (
-              <div className="mb-4 px-3.5 py-2.5 bg-emerald-50/80 border border-emerald-100 rounded-xl flex items-center gap-2 text-xs text-emerald-800">
-                <Store className="w-4 h-4 text-emerald-700 flex-shrink-0" />
+              <div className="mb-4 px-3.5 py-2.5 bg-status-success-bg border border-border rounded-xl flex items-center gap-2 text-xs text-status-success-text">
+                <Store className="w-4 h-4 text-status-success-text flex-shrink-0" />
                 <span>No sales recorded today yet. Showing recent transactions from your store history.</span>
               </div>
             )}
 
             {activeModalSalesList.list.length === 0 ? (
-              <div className="py-12 text-center text-slate-400 space-y-2">
-                <Receipt className="w-8 h-8 text-slate-300 mx-auto" />
-                <p className="text-sm font-semibold text-slate-600">No transactions recorded</p>
-                <p className="text-xs text-slate-400">Transactions processed in the POS will appear here in real time.</p>
+              <div className="py-12 text-center text-ink-muted space-y-2">
+                <Receipt className="w-8 h-8 text-ink-muted mx-auto" />
+                <p className="text-sm font-semibold text-ink-secondary">No transactions recorded</p>
+                <p className="text-xs text-ink-muted">Transactions processed in the POS will appear here in real time.</p>
               </div>
             ) : (
               <div className="table-wrap">
@@ -1621,18 +2200,18 @@ export function DashboardPage() {
                         <tr key={sale.id || sale._id}>
                           <td>
                             <span className="tpill">{timeStr}</span>
-                            <span className="block text-[10px] text-slate-400 mt-0.5">{dateStr}</span>
+                            <span className="block text-[10px] text-ink-muted mt-0.5">{dateStr}</span>
                           </td>
                           <td>
-                            <div className="font-bold text-slate-900 truncate max-w-xs" title={allItemsTooltip}>
+                            <div className="font-bold text-ink-primary truncate max-w-xs" title={allItemsTooltip}>
                               {primaryItem}
                               {otherCount > 0 && (
-                                <span className="text-[11px] font-normal text-slate-500 ml-1.5 cursor-help" title={allItemsTooltip}>
+                                <span className="text-[11px] font-normal text-ink-secondary ml-1.5 cursor-help" title={allItemsTooltip}>
                                   +{otherCount} more
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10px] font-mono text-slate-400">
+                            <div className="text-[10px] font-mono text-ink-muted">
                               {invoiceNum} {sale.storeName ? `• ${sale.storeName}` : ''}
                             </div>
                           </td>
@@ -1640,7 +2219,7 @@ export function DashboardPage() {
                             <span className="qpill">{totalQty}</span>
                           </td>
                           <td>
-                            <span className="text-xs font-semibold text-slate-700">
+                            <span className="text-xs font-semibold text-ink-secondary">
                               {sale.paymentMethod || 'Cash'}
                             </span>
                           </td>
@@ -1716,10 +2295,10 @@ export function DashboardPage() {
 
             {/* Quick date presets */}
             <div className="flex items-center gap-1.5 flex-wrap mb-3.5">
-              <span className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider mr-1">Presets:</span>
+              <span className="text-[11px] text-ink-muted font-semibold uppercase tracking-wider mr-1">Presets:</span>
               <button
                 type="button"
-                className="text-xs px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors font-medium"
+                className="text-xs px-2.5 py-1 bg-subtle hover:bg-subtle text-ink-secondary rounded-lg transition-colors font-medium"
                 onClick={() => {
                   const today = new Date().toISOString().split('T')[0]
                   setCustomStartDate(today)
@@ -1730,7 +2309,7 @@ export function DashboardPage() {
               </button>
               <button
                 type="button"
-                className="text-xs px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors font-medium"
+                className="text-xs px-2.5 py-1 bg-subtle hover:bg-subtle text-ink-secondary rounded-lg transition-colors font-medium"
                 onClick={() => {
                   const y = new Date()
                   y.setDate(y.getDate() - 1)
@@ -1743,7 +2322,7 @@ export function DashboardPage() {
               </button>
               <button
                 type="button"
-                className="text-xs px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors font-medium"
+                className="text-xs px-2.5 py-1 bg-subtle hover:bg-subtle text-ink-secondary rounded-lg transition-colors font-medium"
                 onClick={() => {
                   const d = new Date()
                   const end = d.toISOString().split('T')[0]
@@ -1756,7 +2335,7 @@ export function DashboardPage() {
               </button>
               <button
                 type="button"
-                className="text-xs px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors font-medium"
+                className="text-xs px-2.5 py-1 bg-subtle hover:bg-subtle text-ink-secondary rounded-lg transition-colors font-medium"
                 onClick={() => {
                   const now = new Date()
                   const start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0]
@@ -1837,14 +2416,13 @@ export function DashboardPage() {
                   value={newExpenseCat}
                   onChange={(e) => setNewExpenseCat(e.target.value)}
                 >
-                  <option value="Inventory restock">Inventory restock</option>
-                  <option value="Utilities">Utilities &amp; electricity</option>
-                  <option value="Staff">Staff stipend &amp; wages</option>
-                  <option value="Packaging">Packaging &amp; supplies</option>
-                  <option value="Rent">Store rent</option>
-                  <option value="Logistics & Transport">Logistics &amp; transport</option>
-                  <option value="Maintenance">Maintenance &amp; repairs</option>
-                  <option value="Other">Other overhead</option>
+                  <option value="Utilities">Water, Electricity &amp; Internet</option>
+                  <option value="Staff">Worker Pay / Salary</option>
+                  <option value="Packaging">Bags, Boxes &amp; Supplies</option>
+                  <option value="Rent">Shop Rent</option>
+                  <option value="Logistics & Transport">Delivery &amp; Transport</option>
+                  <option value="Maintenance">Repairs &amp; Fixing</option>
+                  <option value="Other">Other Costs</option>
                 </select>
               </div>
 
@@ -1933,11 +2511,11 @@ export function DashboardPage() {
             </p>
 
             {filteredExpenses.length === 0 ? (
-              <div className="py-12 text-center text-slate-400 space-y-3">
-                <Banknote className="w-10 h-10 text-slate-300 mx-auto" />
-                <p className="text-sm font-semibold text-slate-700">No expenses recorded for {expensesPeriodLabel}</p>
-                <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                  Log operational costs like electricity, rent, logistics, or inventory restocking to calculate net operating profits.
+              <div className="py-12 text-center text-ink-muted space-y-3">
+                <Banknote className="w-10 h-10 text-ink-muted mx-auto" />
+                <p className="text-sm font-semibold text-ink-secondary">No expenses recorded for {expensesPeriodLabel}</p>
+                <p className="text-xs text-ink-muted max-w-sm mx-auto">
+                  Log operational costs like electricity, rent, logistics, or maintenance to calculate net operating profits.
                 </p>
                 <button
                   type="button"
@@ -1971,18 +2549,18 @@ export function DashboardPage() {
                           <span className="tpill">{exp.date}</span>
                         </td>
                         <td>
-                          <span className="font-bold text-slate-800">{exp.category}</span>
+                          <span className="font-bold text-ink-primary">{exp.category}</span>
                           {exp.isSettlement && (
-                            <span className="ml-1.5 text-[10px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded font-medium border border-amber-200">
+                            <span className="ml-1.5 text-[10px] bg-status-warning-bg text-status-warning-text px-1.5 py-0.5 rounded font-medium border border-border">
                               Staff Settlement
                             </span>
                           )}
                         </td>
                         <td>
-                          <span className="text-xs text-slate-600">{exp.note || '—'}</span>
+                          <span className="text-xs text-ink-secondary">{exp.note || '—'}</span>
                         </td>
                         <td>
-                          <span className="text-xs text-slate-500">{exp.recordedBy || 'Owner'}</span>
+                          <span className="text-xs text-ink-secondary">{exp.recordedBy || 'Owner'}</span>
                         </td>
                         <td className="num">
                           <b>{formatCurrency(exp.amount)}</b>
@@ -1991,14 +2569,14 @@ export function DashboardPage() {
                           {!exp.isSettlement ? (
                             <button
                               type="button"
-                              className="text-slate-400 hover:text-rose-600 transition-colors p-1"
+                              className="text-ink-muted hover:text-status-danger-text transition-colors p-1"
                               title="Delete this expense"
                               onClick={() => handleDeleteExpense(exp)}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           ) : (
-                            <span className="text-xs text-slate-300" title="Commission payout (manage in Staff page)">&bull;</span>
+                            <span className="text-xs text-ink-muted" title="Commission payout (manage in Staff page)">&bull;</span>
                           )}
                         </td>
                       </tr>
@@ -2035,344 +2613,500 @@ export function DashboardPage() {
         </div>
       )}
 
-      {/* ================= MODAL E · SET PURCHASE PRICE ================= */}
-      {activeModal === 'setPrice' && selectedProductForPrice && (
+      {/* ================= MODAL: SET MISSING PURCHASE PRICES ================= */}
+      {activeModal === 'setPriceList' && (
         <div
-          className="dashboard-modal-overlay open"
+          className="dashboard-modal-overlay open z-50"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null)
+            if (e.target === e.currentTarget) handleRequestClosePriceModal()
           }}
         >
-          <div className="dashboard-modal" role="dialog" aria-modal="true">
+          <div className="dashboard-modal wide max-w-4xl" role="dialog" aria-modal="true">
             <button
               type="button"
               className="dashboard-modal-x"
-              onClick={() => setActiveModal(null)}
+              onClick={handleRequestClosePriceModal}
               aria-label="Close"
             >
               <X className="w-4 h-4" />
             </button>
-            <h3>Set purchase price</h3>
-            <p className="modal-sub">
-              Define the unit acquisition / cost price for <b>{selectedProductForPrice.name}</b>.
-            </p>
 
-            <form onSubmit={handleSavePurchasePrice} className="space-y-4">
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-1">
-                <div className="flex justify-between">
-                  <span>Product Code:</span>
-                  <span className="font-mono font-bold text-slate-900">{selectedProductForPrice.code || 'N/A'}</span>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-border">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base sm:text-lg font-bold text-ink-primary">Required Purchase Prices</h3>
+                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-status-warning-bg text-status-warning-text border border-border">
+                    {itemsNeedingPrice.length} item{itemsNeedingPrice.length === 1 ? '' : 's'} missing
+                  </span>
                 </div>
-                <div className="flex justify-between">
-                  <span>Category:</span>
-                  <span className="font-bold text-slate-900">{selectedProductForPrice.category || 'General'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Current Selling Price:</span>
-                  <span className="font-bold text-emerald-700">{formatCurrency(selectedProductForPrice.sellingPrice || selectedProductForPrice.price || 0)}</span>
-                </div>
+                <p className="text-xs text-ink-secondary mt-0.5">
+                  Set unit cost prices to ensure accurate total inventory valuation ({formatCurrency(totalInventoryValue)}) and profit analytics.
+                </p>
               </div>
 
-              <div className="field">
-                <label>Purchase / Cost Price (ETB)</label>
+              {enteredPricesCount > 1 && (
+                <button
+                  type="button"
+                  onClick={handleSaveAllEnteredPrices}
+                  disabled={isSavingAllPrices}
+                  className="btn-solid bg-primary hover:bg-primary text-primary-foreground text-xs px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 shrink-0 shadow-sm cursor-pointer"
+                >
+                  {isSavingAllPrices ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                  <span>Save All Entered ({enteredPricesCount})</span>
+                </button>
+              )}
+            </div>
+
+            {/* Search & Summary Bar */}
+            <div className="flex items-center justify-between gap-3 my-3">
+              <div className="relative flex-1 max-w-sm">
+                <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  placeholder="e.g. 250.00"
-                  value={newPurchasePriceInput}
-                  onChange={(e) => setNewPurchasePriceInput(e.target.value)}
-                  required
-                  autoFocus
+                  type="text"
+                  placeholder="Filter by product name, code, category..."
+                  value={priceSearchQuery}
+                  onChange={(e) => setPriceSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-3 py-1.5 text-xs bg-subtle border border-border rounded-xl focus:bg-surface focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
                 />
               </div>
 
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  onClick={() => setActiveModal(null)}
-                  disabled={isSavingPrice}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn-solid"
-                  disabled={isSavingPrice}
-                >
-                  <Check className="w-4 h-4" />
-                  <span>{isSavingPrice ? 'Saving...' : 'Save Purchase Price'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ================= MODAL G · RESTOCKED ITEMS LIST ================= */}
-      {activeModal === 'restockList' && (
-        <div
-          className="dashboard-modal-overlay open"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null)
-          }}
-        >
-          <div className="dashboard-modal wide" role="dialog" aria-modal="true">
-            <button
-              type="button"
-              className="dashboard-modal-x"
-              onClick={() => setActiveModal(null)}
-              aria-label="Close"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <h3>
-              {restockRange === 'daily'
-                ? "Today's Restocked Items"
-                : restockRange === 'weekly'
-                ? 'Restocked Items (This Week)'
-                : 'Restocked Items (Custom Period)'}
-            </h3>
-            <p className="modal-sub">{currentRestockDisplay.subtitle}</p>
-
-            {/* Controls Bar: Range Pills + Search + Location Filter + Add Stock Button */}
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pt-1">
-              <div className="pills">
-                <button
-                  type="button"
-                  className={`pill ${restockRange === 'daily' ? 'active' : ''}`}
-                  onClick={() => setRestockRange('daily')}
-                >
-                  Daily
-                </button>
-                <button
-                  type="button"
-                  className={`pill ${restockRange === 'weekly' ? 'active' : ''}`}
-                  onClick={() => setRestockRange('weekly')}
-                >
-                  Weekly
-                </button>
-                <button
-                  type="button"
-                  className={`pill ${restockRange === 'custom' ? 'active' : ''}`}
-                  onClick={() => {
-                    setDateTarget('restock')
-                    setActiveModal('date')
-                  }}
-                >
-                  Custom Date
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500 w-44"
-                    placeholder="Search item, code..."
-                    value={restockSearchQuery}
-                    onChange={(e) => setRestockSearchQuery(e.target.value)}
-                  />
-                </div>
-
-                <select
-                  className="text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  value={restockLocationFilter}
-                  onChange={(e) => setRestockLocationFilter(e.target.value)}
-                >
-                  <option value="ALL">All locations</option>
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      Store: {s.name}
-                    </option>
-                  ))}
-                  {warehouses.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      Warehouse: {w.name}
-                    </option>
-                  ))}
-                </select>
-
-                <button
-                  type="button"
-                  className="btn-solid text-xs py-1.5 px-3"
-                  onClick={() => {
-                    setNewRestockDate(new Date().toISOString().split('T')[0])
-                    setActiveModal('addRestock')
-                  }}
-                >
-                  <Plus className="w-3.5 h-3.5 mr-1" />
-                  <span>Stock In</span>
-                </button>
+              <div className="text-xs text-ink-secondary">
+                Showing <b>{filteredItemsNeedingPrice.length}</b> of {itemsNeedingPrice.length} items
               </div>
             </div>
 
-            {/* List or Empty State */}
-            {modalDisplayRestockItems.length === 0 ? (
-              <div className="py-12 text-center text-slate-400 space-y-2">
-                <ArrowDownToLine className="w-8 h-8 text-slate-300 mx-auto" />
-                <p className="text-sm font-semibold text-slate-600">No restocked items found</p>
-                <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                  {restockSearchQuery || restockLocationFilter !== 'ALL'
-                    ? 'No items matched your current filter criteria. Try clearing search or selecting all locations.'
-                    : 'No items were stocked in during this period. Arrived inventory or warehouse inbounds will appear here automatically.'}
+            {/* List / Table */}
+            {itemsNeedingPrice.length === 0 ? (
+              <div className="py-12 text-center text-ink-secondary bg-status-success-bg rounded-2xl border border-border space-y-2 my-2">
+                <CheckCircle2 className="w-10 h-10 text-status-success-text mx-auto" />
+                <h4 className="text-sm font-bold text-ink-primary">All Purchase Prices are Configured!</h4>
+                <p className="text-xs text-ink-secondary max-w-md mx-auto">
+                  Every product has a valid cost price. Total inventory value and gross margins are calculated with 100% accuracy.
                 </p>
-                <div className="flex items-center justify-center gap-2 pt-2">
-                  {restockRange === 'daily' && allRestockedItems.length > 0 && (
-                    <button
-                      type="button"
-                      className="btn-ghost text-xs py-1.5 px-3"
-                      onClick={() => setRestockRange('weekly')}
-                    >
-                      View This Week
-                    </button>
-                  )}
+                <div className="pt-2">
                   <button
                     type="button"
-                    className="btn-solid text-xs py-1.5 px-3"
-                    onClick={() => {
-                      setNewRestockDate(new Date().toISOString().split('T')[0])
-                      setActiveModal('addRestock')
-                    }}
+                    onClick={() => setActiveModal(null)}
+                    className="btn-solid bg-primary hover:bg-primary text-primary-foreground text-xs px-4 py-2 rounded-xl font-bold"
                   >
-                    <Plus className="w-3.5 h-3.5 mr-1" />
-                    <span>Record Stock Intake</span>
+                    Done
                   </button>
                 </div>
               </div>
+            ) : filteredItemsNeedingPrice.length === 0 ? (
+              <div className="py-8 text-center text-ink-muted text-xs bg-subtle rounded-2xl border border-border my-2">
+                No items match "{priceSearchQuery}".
+              </div>
             ) : (
-              <div className="table-wrap">
-                <table className="tbl">
-                  <thead>
+              <div className="table-wrap max-h-[55vh] overflow-y-auto border border-border rounded-2xl">
+                <table className="tbl text-xs">
+                  <thead className="sticky top-0 bg-subtle backdrop-blur-xs z-10 border-b border-border">
                     <tr>
-                      <th>Time / Date</th>
-                      <th>Product &amp; Code</th>
-                      <th>Destination</th>
-                      <th style={{ textAlign: 'center' }}>Qty Added</th>
-                      <th className="num">Unit Cost</th>
-                      <th className="num">Intake Value</th>
-                      <th>Supplier / Logged By</th>
-                      <th style={{ width: '40px', textAlign: 'center' }}></th>
+                      <th className="py-2.5 px-3">Product</th>
+                      <th className="py-2.5 px-2 text-center">In Stock</th>
+                      <th className="py-2.5 px-2 text-right">Selling Price</th>
+                      <th className="py-2.5 px-3 min-w-[190px]">Purchase / Cost Price</th>
+                      <th className="py-2.5 px-2 text-center">Action</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {modalDisplayRestockItems.map((item) => {
-                      const d = new Date(item.createdAt || item.date)
-                      const timeStr = !isNaN(d.getTime()) ? d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : ''
-                      const dateStr = item.date || (!isNaN(d.getTime()) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—')
+                  <tbody className="divide-y divide-border">
+                    {filteredItemsNeedingPrice.map((p) => {
+                      const prodId = p._id || p.id
+                      const inputValue = priceInputs[p.id] ?? priceInputs[p._id] ?? ''
+                      const isSaving = Boolean(savingPriceIds[prodId])
+                      const sellingPrice = p.sellingPrice || p.price || 0
 
                       return (
-                        <tr key={item.uniqueKey}>
-                          <td>
-                            <span className="tpill">{timeStr || 'Intake'}</span>
-                            <span className="block text-[10px] text-slate-400 mt-0.5">{dateStr}</span>
-                          </td>
-                          <td>
-                            <div className="font-bold text-slate-900">{item.productName}</div>
-                            <div className="flex items-center gap-1.5 text-[10.5px] text-slate-500 mt-0.5">
-                              {item.productCode && (
-                                <span className="font-mono bg-slate-100 text-slate-700 px-1 py-0.2 rounded font-semibold text-[10px]">
-                                  {item.productCode}
-                                </span>
-                              )}
-                              <span>{item.category}</span>
-                              {item.notes && <span className="text-slate-400" title={item.notes}>• {item.notes}</span>}
+                        <tr key={prodId} className="hover:bg-subtle transition-colors">
+                          <td className="py-2.5 px-3">
+                            <div className="font-semibold text-ink-primary">{p.name}</div>
+                            <div className="flex items-center gap-2 mt-0.5 text-[11px] text-ink-muted">
+                              <span className="font-mono">{p.code || 'NO-CODE'}</span>
+                              <span>&bull;</span>
+                              <span>{p.category || 'General'}</span>
+                              <span>&bull;</span>
+                              <span>{p.unit || 'Piece'}</span>
                             </div>
                           </td>
-                          <td>
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-lg">
-                              {item.destinationType === 'warehouse' ? (
-                                <Building2 className="w-3 h-3 text-amber-600" />
+                          <td className="py-2.5 px-2 text-center font-bold text-ink-secondary">
+                            {p.stock ?? 0}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-medium text-status-success-text">
+                            {sellingPrice > 0 ? formatCurrency(sellingPrice) : '—'}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <div className="relative flex items-center">
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                placeholder={sellingPrice > 0 ? `e.g. ${(sellingPrice * 0.75).toFixed(0)}` : 'e.g. 150.00'}
+                                value={inputValue}
+                                onChange={(e) => {
+                                  const val = e.target.value
+                                  setPriceInputs((prev) => ({
+                                    ...prev,
+                                    [p.id]: val,
+                                    [p._id]: val
+                                  }))
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault()
+                                    handleSaveItemPrice(p)
+                                  }
+                                }}
+                                className="w-full pr-10 pl-2.5 py-1.5 text-xs bg-surface border border-border rounded-xl font-bold text-ink-primary focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
+                              />
+                              <span className="absolute right-2.5 text-[10px] font-bold text-ink-muted uppercase pointer-events-none">
+                                ETB
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-2 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleSaveItemPrice(p)}
+                              disabled={isSaving || !inputValue}
+                              className={`px-3 py-1.5 rounded-xl font-bold text-xs inline-flex items-center gap-1 transition-all cursor-pointer ${
+                                !inputValue
+                                  ? 'bg-subtle text-ink-muted cursor-not-allowed'
+                                  : 'bg-primary hover:bg-primary text-primary-foreground shadow-xs active:scale-95'
+                              }`}
+                              title="Save purchase price for this item"
+                            >
+                              {isSaving ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
                               ) : (
-                                <Store className="w-3 h-3 text-emerald-700" />
+                                <Check className="w-3.5 h-3.5" />
                               )}
-                              <span>{item.destinationName}</span>
-                            </span>
-                          </td>
-                          <td style={{ textAlign: 'center' }}>
-                            <span className="qpill green font-bold">
-                              +{item.quantity} {item.unit || 'pcs'}
-                            </span>
-                          </td>
-                          <td className="num">
-                            {item.costPerUnit > 0 ? (
-                              <span className="text-xs text-slate-600">{formatCurrency(item.costPerUnit)}</span>
-                            ) : (
-                              <span className="text-xs text-slate-300">—</span>
-                            )}
-                          </td>
-                          <td className="num">
-                            {item.totalValuation > 0 ? (
-                              <b className="text-emerald-700">{formatCurrency(item.totalValuation)}</b>
-                            ) : (
-                              <span className="text-xs text-slate-400">—</span>
-                            )}
-                          </td>
-                          <td>
-                            <div className="text-xs text-slate-800 font-semibold">
-                              {item.supplierName || 'Direct / Stock In'}
-                            </div>
-                            <div className="text-[10.5px] text-slate-400">
-                              By {item.recordedBy || 'Owner'}
-                            </div>
-                          </td>
-                          <td style={{ textAlign: 'center' }}>
-                            {item.source !== 'approval' ? (
-                              <button
-                                type="button"
-                                className="text-slate-400 hover:text-rose-600 transition-colors p-1"
-                                title="Delete this restock record"
-                                onClick={() => handleDeleteRestock(item._id || item.restockId)}
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            ) : (
-                              <span className="text-xs text-slate-300" title="Approved direct purchase (managed via History)">&bull;</span>
-                            )}
+                              <span>Save</span>
+                            </button>
                           </td>
                         </tr>
                       )
                     })}
                   </tbody>
-                  <tfoot>
-                    <tr>
-                      <td colSpan={3}>Grand Total</td>
-                      <td style={{ textAlign: 'center' }}>
-                        <span className="qpill green font-bold">
-                          +{modalDisplayRestockItems.reduce((acc, it) => acc + it.quantity, 0).toLocaleString()} units
-                        </span>
-                      </td>
-                      <td></td>
-                      <td className="num">
-                        <b className="text-emerald-700">
-                          {formatCurrency(
-                            modalDisplayRestockItems.reduce((acc, it) => acc + it.totalValuation, 0)
-                          )}
-                        </b>
-                      </td>
-                      <td colSpan={2}></td>
-                    </tr>
-                  </tfoot>
                 </table>
               </div>
             )}
 
-            <div className="modal-footer-line">
+            {/* Modal Actions Footer */}
+            <div className="flex items-center justify-between pt-3 mt-3 border-t border-border">
+              <span className="text-xs text-ink-muted">
+                {itemsNeedingPrice.length > 0 ? (
+                  <span className="text-status-warning-text font-semibold flex items-center gap-1">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <span>{itemsNeedingPrice.length} item{itemsNeedingPrice.length === 1 ? '' : 's'} still need pricing</span>
+                  </span>
+                ) : (
+                  <span className="text-status-success-text font-semibold flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>All items have valid purchase prices</span>
+                  </span>
+                )}
+              </span>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="btn-ghost text-xs px-4 py-2"
+                  onClick={handleRequestClosePriceModal}
+                >
+                  Close
+                </button>
+                {enteredPricesCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleSaveAllEnteredPrices}
+                    disabled={isSavingAllPrices}
+                    className="btn-solid text-xs px-4 py-2 flex items-center gap-1.5"
+                  >
+                    {isSavingAllPrices ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                    <span>Save All ({enteredPricesCount})</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= CONFIRMATION MODAL: UNSET PRICES WARNING ================= */}
+      {showExitPriceConfirm && (
+        <div
+          className="dashboard-modal-overlay open z-[60]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowExitPriceConfirm(false)
+          }}
+        >
+          <div className="dashboard-modal max-w-md p-6 bg-surface rounded-3xl shadow-2xl border border-border" role="dialog" aria-modal="true">
+            <div className="w-12 h-12 rounded-2xl bg-status-warning-text/15 text-status-warning-text flex items-center justify-center mb-4">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+
+            <h3 className="text-base font-bold text-ink-primary mb-2">
+              Incomplete Purchase Prices
+            </h3>
+
+            <p className="text-xs text-ink-secondary leading-relaxed mb-4">
+              You still have <strong className="text-status-warning-text">{itemsNeedingPrice.length} product{itemsNeedingPrice.length === 1 ? '' : 's'}</strong> without a purchase price. If you exit now, your <strong>Total Inventory Value</strong> and gross profit analytics will be inaccurate.
+            </p>
+
+            <div className="p-3 bg-status-warning-bg rounded-xl border border-border text-xs text-status-warning-text mb-5 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-status-warning-text shrink-0 mt-0.5" />
+              <span>Items without purchase prices are calculated as 0.00 ETB in the total inventory valuation.</span>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={handleConfirmExitPriceModal}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-ink-secondary hover:text-ink-primary hover:bg-subtle transition-colors cursor-pointer"
+              >
+                Exit Anyway
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowExitPriceConfirm(false)}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-primary hover:bg-primary text-primary-foreground shadow-sm transition-all cursor-pointer"
+              >
+                Continue Setting Prices
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= CENTERED NOTIFICATION: MISSING PURCHASE PRICES ================= */}
+      {showPricePrompt && (itemsNeedingPrice.length > 0 || pendingCostBatches.length > 0) && activeModal !== 'setPriceList' && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--backdrop)] backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleDismissPricePrompt()
+          }}
+        >
+          <div
+            className="relative w-full max-w-md bg-surface rounded-3xl border border-border p-6 animate-in zoom-in-95 duration-200"
+            role="dialog"
+            aria-modal="true"
+          >
+            <button
+              type="button"
+              onClick={handleDismissPricePrompt}
+              className="absolute top-4 right-4 text-ink-muted hover:text-ink-secondary p-1.5 rounded-xl hover:bg-subtle transition-colors cursor-pointer"
+              aria-label="Dismiss notice"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="flex items-start gap-3.5 mb-3.5">
+              <div className="w-12 h-12 rounded-2xl bg-status-warning-text/15 text-status-warning-text flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+              <div className="pr-6">
+                <h3 className="text-base font-bold text-ink-primary">Missing Purchase Prices</h3>
+                <p className="text-xs text-status-warning-text font-semibold mt-0.5">
+                  {pendingCostBatches.length > 0
+                    ? `${pendingCostBatches.length} restock batch${pendingCostBatches.length === 1 ? '' : 'es'} need cost price`
+                    : `${itemsNeedingPrice.length} product${itemsNeedingPrice.length === 1 ? '' : 's'} need cost price`}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-ink-secondary leading-relaxed mb-3.5">
+              To calculate your <strong>Confirmed Net Profit</strong> and gross profit margins with 100% accuracy, please enter the unit cost price for all unpriced restock batches.
+            </p>
+
+            <div className="p-3 bg-status-warning-bg rounded-xl border border-border text-xs text-status-warning-text mb-4 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-status-warning-text shrink-0 mt-0.5" />
+              <span>Products without cost prices are currently excluded from total valuation.</span>
+            </div>
+
+            <div className="pt-3 border-t border-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <label className="flex items-center gap-2 text-xs text-ink-secondary cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={dontShowAgainChecked}
+                  onChange={(e) => setDontShowAgainChecked(e.target.checked)}
+                  className="w-4 h-4 rounded text-status-warning-text focus:ring-accent/20 border-border"
+                />
+                <span>Don't remind for 24h</span>
+              </label>
+
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={handleDismissPricePrompt}
+                  className="px-3.5 py-2 text-xs font-semibold text-ink-secondary hover:text-ink-primary rounded-xl hover:bg-subtle transition-colors cursor-pointer"
+                >
+                  Dismiss
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPricePrompt(false)
+                    navigate('/batch-pricing')
+                  }}
+                  className="px-4 py-2 bg-primary text-primary-foreground font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer active:scale-95 inline-flex items-center gap-1.5"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>Set Prices Now</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL G · RESTOCKED ITEMS LIST (SIMPLIFIED) ================= */}
+      {activeModal === 'restockList' && (
+        <div
+          className="dashboard-modal-overlay open z-50"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActiveModal(null)
+          }}
+        >
+          <div className="dashboard-modal wide !max-w-3xl !w-[95vw] max-h-[88vh] flex flex-col p-6 rounded-3xl bg-surface shadow-2xl border border-border" role="dialog" aria-modal="true">
+            <button
+              type="button"
+              className="dashboard-modal-x"
+              onClick={() => setActiveModal(null)}
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            {/* Clean Header */}
+            <div className="pr-10 pb-4">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h3 className="text-base sm:text-lg font-bold text-ink-primary">
+                  {restockRange === 'daily'
+                    ? "Today's Restocked Items"
+                    : restockRange === 'weekly'
+                    ? 'Restocked This Week'
+                    : 'Restocked Items'}
+                </h3>
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-status-success-bg text-status-success-text tabular-nums">
+                  +{modalDisplayRestockItems.reduce((acc, it) => acc + it.quantity, 0).toLocaleString()} units
+                </span>
+              </div>
+              <p className="text-xs text-ink-secondary mt-1">
+                {modalDisplayRestockItems.length} restock {modalDisplayRestockItems.length === 1 ? 'entry' : 'entries'} &bull; {new Set(modalDisplayRestockItems.map((it) => it.productId || it.productName)).size} distinct items
+              </p>
+            </div>
+
+            {/* Compact Search + Location Filter */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pb-4">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  className="w-full pl-8 pr-8 py-2 text-xs bg-subtle rounded-xl focus:bg-app focus:outline-none text-ink-primary"
+                  placeholder="Search item..."
+                  value={restockSearchQuery}
+                  onChange={(e) => setRestockSearchQuery(e.target.value)}
+                />
+                {restockSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setRestockSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink-secondary cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
+              <select
+                className="text-xs bg-subtle rounded-xl px-3 py-2 focus:bg-app focus:outline-none font-medium text-ink-secondary cursor-pointer"
+                value={restockLocationFilter}
+                onChange={(e) => setRestockLocationFilter(e.target.value)}
+              >
+                <option value="ALL">All locations</option>
+                {stores.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+                {warehouses.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Clean List or Empty State */}
+            {modalDisplayRestockItems.length === 0 ? (
+              <div className="py-12 text-center text-ink-muted bg-subtle rounded-2xl space-y-2 my-2">
+                <ArrowDownToLine className="w-8 h-8 text-ink-muted mx-auto" />
+                <p className="text-sm font-semibold text-ink-secondary">No restocked items found</p>
+                <p className="text-xs text-ink-muted">
+                  {restockSearchQuery || restockLocationFilter !== 'ALL'
+                    ? 'Try clearing your search or location filter.'
+                    : 'No stock has been added in this period yet.'}
+                </p>
+              </div>
+            ) : (
+              <div className="flex-1 max-h-[54vh] overflow-y-auto space-y-2 pr-1">
+                {modalDisplayRestockItems.map((item) => {
+                  const d = new Date(item.createdAt || item.date)
+                  const timeStr = !isNaN(d.getTime()) ? d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : ''
+                  const dateStr = item.date || (!isNaN(d.getTime()) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—')
+
+                  return (
+                    <div
+                      key={item.uniqueKey}
+                      className="px-4 py-3 rounded-xl bg-subtle/60 hover:bg-subtle transition-colors flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-ink-primary text-xs sm:text-sm truncate">
+                            {item.productName}
+                          </span>
+                          {item.productCode && (
+                            <span className="text-[10px] font-mono text-ink-muted tabular-nums">
+                              {item.productCode}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-ink-secondary tabular-nums">
+                          <span>{dateStr}{timeStr ? ` · ${timeStr}` : ''}</span>
+                          <span>&bull;</span>
+                          <span>{item.destinationName}</span>
+                          <span>&bull;</span>
+                          <span>By {item.recordedBy || 'Owner'}</span>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0 tabular-nums">
+                        <div className="text-xs sm:text-sm font-extrabold text-status-success-text">
+                          +{item.quantity.toLocaleString()} {item.unit || 'pcs'}
+                        </div>
+                        {item.costPerUnit > 0 && (
+                          <div className="text-[10.5px] text-ink-muted">
+                            @ {formatCurrency(item.costPerUnit)}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {/* Footer Line */}
+            <div className="flex items-center justify-between pt-3 mt-3 border-t border-border text-xs text-ink-secondary">
               <span>
                 Showing <b>{modalDisplayRestockItems.length}</b> restock record{modalDisplayRestockItems.length === 1 ? '' : 's'}
               </span>
               <button
                 type="button"
-                className="btn-solid text-xs py-1.5 px-3"
-                onClick={() => {
-                  setNewRestockDate(new Date().toISOString().split('T')[0])
-                  setActiveModal('addRestock')
-                }}
+                className="btn-ghost text-xs px-4 py-2"
+                onClick={() => setActiveModal(null)}
               >
-                <Plus className="w-3.5 h-3.5 mr-1" />
-                <span>Stock In Another Item</span>
+                Close
               </button>
             </div>
           </div>

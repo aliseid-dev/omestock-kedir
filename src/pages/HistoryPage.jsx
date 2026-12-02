@@ -22,6 +22,7 @@ import { useToast } from '../context/ToastContext'
 import { Button } from '../components/ui/Button'
 import { Badge } from '../components/ui/Badge'
 import { Modal } from '../components/ui/Modal'
+import { SaleReceiptModal } from '../components/SaleReceiptModal'
 import { formatCurrency, formatDate, exportToExcel } from '../lib/utils'
 
 // Helper to convert date to YYYY-MM-DD in local timezone
@@ -112,6 +113,7 @@ export function HistoryPage() {
         const inv = (s.invoiceNumber || s.receiptNumber || '').toLowerCase()
         const cust = (s.customerName || '').toLowerCase()
         const phone = (s.customerPhone || '').toLowerCase()
+        const tin = (s.customerTin || '').toLowerCase()
         const staff = (s.salespersonName || s.staffName || '').toLowerCase()
         const store = (s.storeName || '').toLowerCase()
         const payMethod = (s.paymentMethod || '').toLowerCase()
@@ -128,6 +130,7 @@ export function HistoryPage() {
           inv.includes(q) ||
           cust.includes(q) ||
           phone.includes(q) ||
+          tin.includes(q) ||
           staff.includes(q) ||
           store.includes(q) ||
           payMethod.includes(q) ||
@@ -170,6 +173,7 @@ export function HistoryPage() {
       'Salesperson': s.salespersonName || s.staffName || 'Staff',
       'Customer': s.customerName || 'Walk-in',
       'Phone': s.customerPhone || '',
+      'TIN': s.customerTin || '',
       'Payment Method': s.paymentMethod,
       'Bank Provider': s.bankProvider || '',
       'Reference #': s.bankRef || '',
@@ -188,35 +192,35 @@ export function HistoryPage() {
     switch (sale.paymentMethod) {
       case 'Cash':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-            <Banknote className="w-3 h-3 text-emerald-600" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-status-success-bg text-status-success-text border border-border">
+            <Banknote className="w-3 h-3 text-status-success-text" />
             Cash
           </span>
         )
       case 'Telebirr':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200">
-            <Smartphone className="w-3 h-3 text-sky-600" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-subtle text-accent border border-border">
+            <Smartphone className="w-3 h-3 text-accent" />
             Telebirr
           </span>
         )
       case 'Banking':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-800 border border-purple-200">
-            <Building2 className="w-3 h-3 text-purple-600" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-subtle text-ink-primary border border-border">
+            <Building2 className="w-3 h-3 text-ink-primary" />
             {sale.bankProvider ? `Bank (${sale.bankProvider})` : 'Banking'}
           </span>
         )
       case 'Credit':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
-            <CreditCard className="w-3 h-3 text-amber-600" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-status-warning-bg text-status-warning-text border border-border">
+            <CreditCard className="w-3 h-3 text-status-warning-text" />
             Credit ({sale.paymentStatus || 'Unpaid'})
           </span>
         )
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-subtle text-ink-secondary border border-border">
             {sale.paymentMethod || 'Other'}
           </span>
         )
@@ -239,20 +243,20 @@ export function HistoryPage() {
       {/* ─── Compact Top Header Bar ─── */}
       <div className="flex items-center justify-between gap-3 pt-1">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-xs">
-            <History className="w-4 h-4 text-emerald-400" />
+          <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-xs">
+            <History className="w-4 h-4 text-status-success-text" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-lg sm:text-xl font-black tracking-tight text-slate-900">
+              <h1 className="text-lg sm:text-xl font-black tracking-tight text-ink-primary">
                 Sales History
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-subtle text-ink-secondary border border-border">
                 {filteredSales.length} {filteredSales.length === 1 ? 'sale' : 'sales'}
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 font-medium">
-              Showing: <span className="font-bold text-slate-800">{activePeriodLabel}</span>
+            <p className="text-[11px] text-ink-secondary font-medium">
+              Showing: <span className="font-bold text-ink-primary">{activePeriodLabel}</span>
             </p>
           </div>
         </div>
@@ -262,10 +266,10 @@ export function HistoryPage() {
           variant="outline"
           size="sm"
           onClick={handleExportExcel}
-          className="flex items-center gap-1.5 text-xs font-bold bg-white hover:bg-slate-50 border-slate-200 h-9 shrink-0"
+          className="flex items-center gap-1.5 text-xs font-bold bg-surface hover:bg-subtle border-border h-9 shrink-0"
           title="Export filtered records to Excel"
         >
-          <Download className="w-3.5 h-3.5 text-emerald-600" />
+          <Download className="w-3.5 h-3.5 text-status-success-text" />
           <span className="hidden sm:inline">Export Excel</span>
         </Button>
       </div>
@@ -275,19 +279,19 @@ export function HistoryPage() {
         
         {/* Search Bar */}
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+          <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-3" />
           <input
             type="text"
             placeholder="Search receipt #, customer, item, cashier, bank..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full text-xs sm:text-sm pl-10 pr-9 py-2.5 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 min-h-[42px] shadow-2xs placeholder:text-slate-400 font-medium"
+            className="w-full text-xs sm:text-sm pl-10 pr-9 py-2.5 bg-surface border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/30 min-h-[42px] shadow-2xs placeholder:text-ink-muted font-medium"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+              className="absolute right-3 top-3 text-ink-muted hover:text-ink-secondary p-0.5 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -300,15 +304,15 @@ export function HistoryPage() {
           onClick={() => setIsFilterOpen(true)}
           className={`relative flex items-center justify-center gap-1.5 px-3.5 sm:px-4 min-h-[42px] rounded-xl border font-bold text-xs transition-all cursor-pointer shadow-2xs ${
             activeFilterCount > 0
-              ? 'bg-slate-900 text-white border-slate-900 hover:bg-slate-800'
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+              ? 'bg-primary text-primary-foreground border-primary hover:opacity-90'
+              : 'bg-surface text-ink-secondary border-border hover:bg-subtle hover:border-border'
           }`}
           title="Open filters"
         >
           <Filter className="w-4 h-4" />
           <span className="hidden sm:inline">Filters</span>
           {activeFilterCount > 0 && (
-            <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-black flex items-center justify-center leading-none">
+            <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-black flex items-center justify-center leading-none">
               {activeFilterCount}
             </span>
           )}
@@ -319,7 +323,7 @@ export function HistoryPage() {
       {/* ─── Active Filter Pills (Removable tags when filters are active) ─── */}
       {(datePreset !== 'daily' || specificDate || selectedStore !== 'ALL' || selectedPaymentMethod !== 'ALL' || selectedPaymentStatus !== 'ALL') && (
         <div className="flex items-center gap-1.5 flex-wrap pt-0.5 text-xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+          <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">
             Filtered by:
           </span>
 
@@ -328,10 +332,10 @@ export function HistoryPage() {
             <button
               type="button"
               onClick={() => setDatePreset('daily')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-subtle hover:bg-subtle text-ink-primary transition-colors"
             >
               <span>{activePeriodLabel}</span>
-              <X className="w-3 h-3 text-slate-500" />
+              <X className="w-3 h-3 text-ink-secondary" />
             </button>
           )}
 
@@ -343,10 +347,10 @@ export function HistoryPage() {
                 setSpecificDate('')
                 setDatePreset('daily')
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-900 hover:bg-emerald-200 transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-status-success-bg text-status-success-text hover:bg-subtle transition-colors"
             >
               <span>Date: {specificDate}</span>
-              <X className="w-3 h-3 text-emerald-700" />
+              <X className="w-3 h-3 text-status-success-text" />
             </button>
           )}
 
@@ -355,10 +359,10 @@ export function HistoryPage() {
             <button
               type="button"
               onClick={() => setSelectedStore('ALL')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-100 text-purple-900 hover:bg-purple-200 transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-subtle text-ink-primary hover:bg-subtle transition-colors"
             >
               <span>Store: {stores.find(s => s.id === selectedStore || s._id === selectedStore)?.name || selectedStore}</span>
-              <X className="w-3 h-3 text-purple-700" />
+              <X className="w-3 h-3 text-ink-primary" />
             </button>
           )}
 
@@ -367,10 +371,10 @@ export function HistoryPage() {
             <button
               type="button"
               onClick={() => setSelectedPaymentMethod('ALL')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-100 text-sky-900 hover:bg-sky-200 transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-subtle text-accent hover:bg-subtle transition-colors"
             >
               <span>Payment: {selectedPaymentMethod}</span>
-              <X className="w-3 h-3 text-sky-700" />
+              <X className="w-3 h-3 text-accent" />
             </button>
           )}
 
@@ -379,10 +383,10 @@ export function HistoryPage() {
             <button
               type="button"
               onClick={() => setSelectedPaymentStatus('ALL')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-status-warning-bg text-status-warning-text hover:bg-subtle transition-colors"
             >
               <span>Status: {selectedPaymentStatus}</span>
-              <X className="w-3 h-3 text-amber-700" />
+              <X className="w-3 h-3 text-status-warning-text" />
             </button>
           )}
 
@@ -390,7 +394,7 @@ export function HistoryPage() {
           <button
             type="button"
             onClick={handleResetFilters}
-            className="text-[11px] font-bold text-rose-600 hover:text-rose-800 ml-1 underline cursor-pointer"
+            className="text-[11px] font-bold text-status-danger-text hover:text-status-danger-text ml-1 underline cursor-pointer"
           >
             Clear all
           </button>
@@ -398,16 +402,16 @@ export function HistoryPage() {
       )}
 
       {/* ─── Transactions Table (Desktop) & Cards (Mobile) ─── */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-surface rounded-2xl border border-border shadow-2xs overflow-hidden">
         
         {filteredSales.length === 0 ? (
           /* Empty State */
           <div className="p-10 text-center space-y-3">
-            <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-full bg-subtle text-ink-muted flex items-center justify-center mx-auto">
               <Search className="w-6 h-6" />
             </div>
-            <h3 className="font-bold text-slate-800 text-sm sm:text-base">No transactions found</h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            <h3 className="font-bold text-ink-primary text-sm sm:text-base">No transactions found</h3>
+            <p className="text-xs text-ink-secondary max-w-sm mx-auto">
               No sales matched your active filters or search query.
             </p>
             <Button
@@ -425,7 +429,7 @@ export function HistoryPage() {
             <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-extrabold uppercase tracking-wider">
+                  <tr className="bg-subtle border-b border-border text-ink-secondary font-extrabold uppercase tracking-wider">
                     <th className="py-3 px-4">Receipt #</th>
                     <th className="py-3 px-4">Date & Time</th>
                     <th className="py-3 px-4">Location</th>
@@ -437,7 +441,7 @@ export function HistoryPage() {
                     <th className="py-3 px-4 text-center">Receipt</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                <tbody className="divide-y divide-border font-medium text-ink-secondary">
                   {filteredSales.map((sale) => {
                     const invoiceNum = sale.invoiceNumber || sale.receiptNumber || 'INV-SALE'
                     const itemCount = (sale.items || []).reduce((acc, it) => acc + (it.quantity || 1), 0)
@@ -448,19 +452,19 @@ export function HistoryPage() {
                     return (
                       <tr
                         key={sale.id || sale._id}
-                        className="hover:bg-slate-50/70 transition-colors group cursor-pointer"
+                        className="hover:bg-subtle transition-colors group cursor-pointer"
                         onClick={() => setSelectedSaleForReceipt(sale)}
                       >
                         {/* Receipt # */}
-                        <td className="py-3.5 px-4 font-bold text-slate-900 whitespace-nowrap">
+                        <td className="py-3.5 px-4 font-bold text-ink-primary whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
-                            <Receipt className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-600 transition-colors" />
+                            <Receipt className="w-3.5 h-3.5 text-ink-muted group-hover:text-status-success-text transition-colors" />
                             <span>{invoiceNum}</span>
                           </div>
                         </td>
 
                         {/* Date & Time */}
-                        <td className="py-3.5 px-4 whitespace-nowrap text-slate-600">
+                        <td className="py-3.5 px-4 whitespace-nowrap text-ink-secondary">
                           {formatDate(sale.timestamp || sale.createdAt)}
                         </td>
 
@@ -472,18 +476,21 @@ export function HistoryPage() {
                         </td>
 
                         {/* Salesperson */}
-                        <td className="py-3.5 px-4 whitespace-nowrap text-slate-800">
+                        <td className="py-3.5 px-4 whitespace-nowrap text-ink-primary">
                           {sale.salespersonName || sale.staffName || 'Staff'}
                         </td>
 
                         {/* Customer */}
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <div>
-                            <span className="font-semibold text-slate-900">
+                            <span className="font-semibold text-ink-primary">
                               {sale.customerName || 'Walk-in'}
                             </span>
                             {sale.customerPhone && (
-                              <p className="text-[10px] text-slate-400">{sale.customerPhone}</p>
+                              <p className="text-[10px] text-ink-muted tabular-nums">{sale.customerPhone}</p>
+                            )}
+                            {sale.customerTin && (
+                              <p className="text-[10px] text-ink-muted tabular-nums">TIN: {sale.customerTin}</p>
                             )}
                           </div>
                         </td>
@@ -491,10 +498,10 @@ export function HistoryPage() {
                         {/* Items Sold */}
                         <td className="py-3.5 px-4 max-w-xs">
                           <span
-                            className="truncate block text-slate-600"
+                            className="truncate block text-ink-secondary"
                             title={itemsSummary}
                           >
-                            <span className="font-bold text-slate-800 mr-1">
+                            <span className="font-bold text-ink-primary mr-1">
                               {itemCount} {itemCount === 1 ? 'item' : 'items'}:
                             </span>
                             {itemsSummary || 'Standard Sale'}
@@ -507,7 +514,7 @@ export function HistoryPage() {
                         </td>
 
                         {/* Total Amount */}
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap font-black text-slate-900 text-sm">
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap font-black text-ink-primary text-sm">
                           {formatCurrency(sale.totalAmount ?? sale.total ?? 0)}
                         </td>
 
@@ -516,7 +523,7 @@ export function HistoryPage() {
                           <button
                             type="button"
                             onClick={() => setSelectedSaleForReceipt(sale)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg text-ink-secondary hover:text-status-success-text hover:bg-status-success-bg transition-colors cursor-pointer"
                             title="View official receipt"
                           >
                             <Eye className="w-4 h-4" />
@@ -530,7 +537,7 @@ export function HistoryPage() {
             </div>
 
             {/* Mobile Cards View (Visible on mobile & tablet) */}
-            <div className="lg:hidden divide-y divide-slate-100">
+            <div className="lg:hidden divide-y divide-border">
               {filteredSales.map((sale) => {
                 const invoiceNum = sale.invoiceNumber || sale.receiptNumber || 'INV-SALE'
                 const itemCount = (sale.items || []).reduce((acc, it) => acc + (it.quantity || 1), 0)
@@ -542,42 +549,42 @@ export function HistoryPage() {
                   <div
                     key={sale.id || sale._id}
                     onClick={() => setSelectedSaleForReceipt(sale)}
-                    className="p-4 hover:bg-slate-50/80 active:bg-slate-100 transition-colors space-y-2.5 cursor-pointer"
+                    className="p-4 hover:bg-subtle active:bg-subtle transition-colors space-y-2.5 cursor-pointer"
                   >
                     {/* Card Top Row: Invoice # & Total */}
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
-                        <Receipt className="w-4 h-4 text-slate-400" />
-                        <span className="font-extrabold text-sm text-slate-900">{invoiceNum}</span>
+                        <Receipt className="w-4 h-4 text-ink-muted" />
+                        <span className="font-extrabold text-sm text-ink-primary">{invoiceNum}</span>
                         <Badge variant="purple" className="text-[9px] px-1.5 py-0 font-bold">
                           {sale.storeName || 'Store'}
                         </Badge>
                       </div>
-                      <span className="font-black text-sm text-slate-900">
+                      <span className="font-black text-sm text-ink-primary">
                         {formatCurrency(sale.totalAmount ?? sale.total ?? 0)}
                       </span>
                     </div>
 
                     {/* Card Second Row: Date & Customer */}
-                    <div className="flex items-center justify-between text-xs text-slate-500">
+                    <div className="flex items-center justify-between text-xs text-ink-secondary">
                       <span>{formatDate(sale.timestamp || sale.createdAt)}</span>
-                      <span className="font-medium text-slate-700">
+                      <span className="font-medium text-ink-secondary">
                         {sale.customerName || 'Walk-in'}
                         {sale.customerPhone ? ` (${sale.customerPhone})` : ''}
                       </span>
                     </div>
 
                     {/* Card Items Summary */}
-                    <div className="text-xs text-slate-600 bg-slate-50 p-2 rounded-xl">
-                      <span className="font-bold text-slate-800 mr-1">{itemCount} items:</span>
+                    <div className="text-xs text-ink-secondary bg-subtle p-2 rounded-xl">
+                      <span className="font-bold text-ink-primary mr-1">{itemCount} items:</span>
                       <span className="truncate">{itemsSummary || 'Standard Sale'}</span>
                     </div>
 
                     {/* Card Bottom Row: Payment Badge & Staff */}
                     <div className="flex items-center justify-between pt-1">
                       <div>{renderPaymentBadge(sale)}</div>
-                      <div className="text-[11px] text-slate-400 font-medium">
-                        By <span className="font-bold text-slate-700">{sale.salespersonName || sale.staffName || 'Staff'}</span>
+                      <div className="text-[11px] text-ink-muted font-medium">
+                        By <span className="font-bold text-ink-secondary">{sale.salespersonName || sale.staffName || 'Staff'}</span>
                       </div>
                     </div>
                   </div>
@@ -597,11 +604,11 @@ export function HistoryPage() {
           title="Filter Sales History"
           maxWidth="sm:max-w-md max-w-sm"
         >
-          <div className="space-y-4 text-slate-800">
+          <div className="space-y-4 text-ink-primary">
             
             {/* 1. Time Period Preset */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700">
+              <label className="text-xs font-bold text-ink-secondary">
                 Time Period
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -620,8 +627,8 @@ export function HistoryPage() {
                     }}
                     className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                       datePreset === item.id && !specificDate
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                        : 'bg-subtle text-ink-secondary border-border hover:bg-subtle'
                     }`}
                   >
                     {item.label}
@@ -631,8 +638,8 @@ export function HistoryPage() {
             </div>
 
             {/* 2. Specific Search Date */}
-            <div className="space-y-1.5 pt-1 border-t border-slate-100">
-              <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
+            <div className="space-y-1.5 pt-1 border-t border-border">
+              <label className="text-xs font-bold text-ink-secondary flex items-center justify-between">
                 <span>Specific Search Date</span>
                 {specificDate && (
                   <button
@@ -641,7 +648,7 @@ export function HistoryPage() {
                       setSpecificDate('')
                       setDatePreset('daily')
                     }}
-                    className="text-[11px] text-rose-600 hover:underline cursor-pointer"
+                    className="text-[11px] text-status-danger-text hover:underline cursor-pointer"
                   >
                     Clear Date
                   </button>
@@ -662,22 +669,22 @@ export function HistoryPage() {
                   }}
                   className={`w-full text-xs font-bold px-3 py-2.5 rounded-xl border transition-all ${
                     specificDate
-                      ? 'border-emerald-500 bg-emerald-50/50 text-emerald-950 ring-2 ring-emerald-500/20'
-                      : 'border-slate-200 bg-slate-50 text-slate-700'
+                      ? 'border-border bg-status-success-bg text-status-success-text ring-2 ring-accent/20'
+                      : 'border-border bg-subtle text-ink-secondary'
                   }`}
                 />
               </div>
             </div>
 
             {/* 3. Store Location Filter */}
-            <div className="space-y-1.5 pt-1 border-t border-slate-100">
-              <label className="text-xs font-bold text-slate-700">
+            <div className="space-y-1.5 pt-1 border-t border-border">
+              <label className="text-xs font-bold text-ink-secondary">
                 Store Location
               </label>
               <select
                 value={selectedStore}
                 onChange={(e) => setSelectedStore(e.target.value)}
-                className="w-full text-xs font-medium px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800"
+                className="w-full text-xs font-medium px-3 py-2.5 bg-subtle border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/30 text-ink-primary"
               >
                 <option value="ALL">All Stores & Locations</option>
                 {stores.map((st) => (
@@ -689,14 +696,14 @@ export function HistoryPage() {
             </div>
 
             {/* 4. Payment Method Filter */}
-            <div className="space-y-1.5 pt-1 border-t border-slate-100">
-              <label className="text-xs font-bold text-slate-700">
+            <div className="space-y-1.5 pt-1 border-t border-border">
+              <label className="text-xs font-bold text-ink-secondary">
                 Payment Method
               </label>
               <select
                 value={selectedPaymentMethod}
                 onChange={(e) => setSelectedPaymentMethod(e.target.value)}
-                className="w-full text-xs font-medium px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800"
+                className="w-full text-xs font-medium px-3 py-2.5 bg-subtle border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/30 text-ink-primary"
               >
                 <option value="ALL">All Payment Methods</option>
                 <option value="Cash">Cash Only</option>
@@ -707,14 +714,14 @@ export function HistoryPage() {
             </div>
 
             {/* 5. Payment Status Filter */}
-            <div className="space-y-1.5 pt-1 border-t border-slate-100">
-              <label className="text-xs font-bold text-slate-700">
+            <div className="space-y-1.5 pt-1 border-t border-border">
+              <label className="text-xs font-bold text-ink-secondary">
                 Payment Status
               </label>
               <select
                 value={selectedPaymentStatus}
                 onChange={(e) => setSelectedPaymentStatus(e.target.value)}
-                className="w-full text-xs font-medium px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800"
+                className="w-full text-xs font-medium px-3 py-2.5 bg-subtle border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/30 text-ink-primary"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="Paid">Paid Only</option>
@@ -723,12 +730,12 @@ export function HistoryPage() {
             </div>
 
             {/* Modal Bottom Actions */}
-            <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200">
+            <div className="flex items-center justify-between gap-3 pt-3 border-t border-border">
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={handleResetFilters}
-                className="text-xs text-slate-600 hover:text-slate-900"
+                className="text-xs text-ink-secondary hover:text-ink-primary"
               >
                 Reset All
               </Button>
@@ -748,148 +755,11 @@ export function HistoryPage() {
       )}
 
       {/* ─── Detailed Official Receipt Modal ─── */}
-      {selectedSaleForReceipt && (
-        <Modal
-          isOpen={Boolean(selectedSaleForReceipt)}
-          onClose={() => setSelectedSaleForReceipt(null)}
-          title="Sales Receipt Preview"
-          maxWidth="sm:max-w-xl max-w-md"
-        >
-          <div className="space-y-5">
-            
-            {/* Thermal / Paper Receipt Slip Aesthetics */}
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4 font-mono text-xs">
-              
-              {/* Receipt Header */}
-              <div className="text-center space-y-1 pb-3 border-b border-dashed border-slate-300">
-                <h3 className="font-black text-base tracking-tight text-slate-900 font-sans">
-                  {tenantName}
-                </h3>
-                <p className="text-[11px] text-slate-500 font-sans">
-                  {selectedSaleForReceipt.storeName || 'Main Store'}
-                </p>
-                <div className="text-[10px] text-slate-400 uppercase tracking-widest pt-1">
-                  OFFICIAL SALES RECEIPT
-                </div>
-              </div>
-
-              {/* Receipt Details Header */}
-              <div className="space-y-1 text-slate-600">
-                <div className="flex justify-between">
-                  <span className="font-bold">Receipt #:</span>
-                  <span className="font-extrabold text-slate-900">
-                    {selectedSaleForReceipt.invoiceNumber || selectedSaleForReceipt.receiptNumber || 'INV-SALE'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="font-bold">Date & Time:</span>
-                  <span>{formatDate(selectedSaleForReceipt.timestamp || selectedSaleForReceipt.createdAt)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="font-bold">Cashier / Staff:</span>
-                  <span>{selectedSaleForReceipt.salespersonName || selectedSaleForReceipt.staffName || 'Staff'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="font-bold">Customer:</span>
-                  <span>
-                    {selectedSaleForReceipt.customerName || 'Walk-in Customer'}
-                    {selectedSaleForReceipt.customerPhone ? ` (${selectedSaleForReceipt.customerPhone})` : ''}
-                  </span>
-                </div>
-              </div>
-
-              {/* Items Breakdown Table */}
-              <div className="pt-2 border-t border-dashed border-slate-300">
-                <div className="flex justify-between text-slate-500 font-bold pb-1.5 border-b border-slate-200 text-[11px]">
-                  <span>Item</span>
-                  <span className="text-right">Qty &bull; Price &bull; Subtotal</span>
-                </div>
-
-                <div className="divide-y divide-slate-100 py-1">
-                  {(selectedSaleForReceipt.items || []).map((it, idx) => {
-                    const price = it.price ?? 0
-                    const qty = it.quantity ?? 1
-                    const subtotal = it.subtotal ?? (price * qty)
-
-                    return (
-                      <div key={idx} className="py-1.5 flex justify-between items-start gap-2">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-bold text-slate-900 truncate">{it.productName}</p>
-                          <p className="text-[10px] text-slate-500">
-                            {qty} x {formatCurrency(price)}
-                          </p>
-                        </div>
-                        <span className="font-bold text-slate-900 whitespace-nowrap">
-                          {formatCurrency(subtotal)}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-
-              {/* Totals Section */}
-              <div className="pt-3 border-t-2 border-slate-900 space-y-1.5">
-                <div className="flex justify-between text-sm sm:text-base font-black text-slate-900">
-                  <span>TOTAL AMOUNT:</span>
-                  <span>{formatCurrency(selectedSaleForReceipt.totalAmount ?? selectedSaleForReceipt.total ?? 0)}</span>
-                </div>
-
-                <div className="flex justify-between text-slate-600 text-[11px] pt-1">
-                  <span>Payment Method:</span>
-                  <span className="font-bold text-slate-900">
-                    {selectedSaleForReceipt.paymentMethod}
-                    {selectedSaleForReceipt.bankProvider ? ` (${selectedSaleForReceipt.bankProvider})` : ''}
-                  </span>
-                </div>
-
-                {selectedSaleForReceipt.bankRef && (
-                  <div className="flex justify-between text-slate-600 text-[11px]">
-                    <span>Reference / Code:</span>
-                    <span className="font-mono text-slate-900 font-bold">{selectedSaleForReceipt.bankRef}</span>
-                  </div>
-                )}
-
-                <div className="flex justify-between text-slate-600 text-[11px]">
-                  <span>Payment Status:</span>
-                  <span className={`font-bold ${selectedSaleForReceipt.paymentStatus === 'Unpaid' ? 'text-amber-700' : 'text-emerald-700'}`}>
-                    {selectedSaleForReceipt.paymentStatus || 'Paid'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Footer Note */}
-              <div className="text-center pt-3 border-t border-dashed border-slate-300 text-[10px] text-slate-400 font-sans">
-                Thank you for your business! &bull; OMESTOCK POS
-              </div>
-
-            </div>
-
-            {/* Modal Actions */}
-            <div className="flex items-center justify-between gap-3 pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => window.print()}
-                className="flex items-center gap-1.5 text-xs font-bold"
-              >
-                <Printer className="w-4 h-4 text-slate-600" />
-                <span>Print Receipt</span>
-              </Button>
-
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setSelectedSaleForReceipt(null)}
-                className="text-xs px-5 font-bold"
-              >
-                Done
-              </Button>
-            </div>
-
-          </div>
-        </Modal>
-      )}
+      <SaleReceiptModal
+        sale={selectedSaleForReceipt}
+        onClose={() => setSelectedSaleForReceipt(null)}
+        tenantName={tenantName}
+      />
 
     </div>
   )

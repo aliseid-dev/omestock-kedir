@@ -1,8 +1,35 @@
 import React, { createContext, useContext, useState, useMemo, useEffect, useCallback } from 'react'
-import { useQuery, useMutation, useAction } from 'convex/react'
+import { useQuery, useMutation, useAction, useConvex } from 'convex/react'
 import { api } from '../../convex/_generated/api'
 import { useAuth } from './AuthContext'
 import { formatCurrency, formatProductCode, getDefaultCommissionRate, getProductCommissionRate, isOilInLiter } from '../lib/utils'
+
+class BatchesErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props)
+    this.state = { hasError: false }
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true }
+  }
+  componentDidCatch() {
+    if (this.props.onUnavailable) this.props.onUnavailable()
+  }
+  render() {
+    if (this.state.hasError) return null
+    return this.props.children
+  }
+}
+
+function BatchesSubscriber({ clientId, onData }) {
+  const data = useQuery(api.batches.getBatches, clientId ? { clientId } : 'skip')
+  useEffect(() => {
+    if (data !== undefined) {
+      onData(data)
+    }
+  }, [data, onData])
+  return null
+}
 
 export const SAMPLE_AUTO_PARTS = [
   { id: 'sp-001', code: 'SP-001', name: '12 KG GAS nok', category: 'Gas Cylinders', unit: 'Kg', costPrice: 2950, sellingPrice: 3500, sellingPriceRange: '3500', minStockThreshold: 2, defaultCommissionRate: 2.5 },
@@ -110,6 +137,9 @@ export function TenantProvider({ children }) {
     clientId ? { clientId } : 'skip'
   )
 
+  const [batchesData, setBatchesData] = useState([])
+  const [batchesBackendReady, setBatchesBackendReady] = useState(true)
+
   // Synchronized & Locally Persisted Commission Settlements Store
   const [localSettlements, setLocalSettlements] = useState(() => {
     try {
@@ -157,6 +187,8 @@ export function TenantProvider({ children }) {
   const deleteExpenseMutation = useMutation(api.expenses.deleteExpense)
   const recordRestockMutation = useMutation(api.restocks.recordRestock)
   const deleteRestockMutation = useMutation(api.restocks.deleteRestock)
+  const updateBatchPricesMutation = useMutation(api.batches.updateBatchPrices)
+  const seedInitialBatchesMutation = useMutation(api.batches.seedInitialBatches)
   const approveStaffMutation = useMutation(api.users.approveStaff)
   const rejectStaffMutation = useMutation(api.users.rejectStaff)
   const deleteStaffMutation = useMutation(api.users.deleteStaff)
@@ -183,12 +215,80 @@ export function TenantProvider({ children }) {
   const ensureTelegramWebhookAction = useAction(api.telegram.ensureTelegramWebhook)
   const getTelegramBotInfoAction = useAction(api.telegram.getTelegramBotInfo)
   const dispatchItemEditedNotificationAction = useAction(api.telegram.dispatchItemEditedNotification)
-  const telegramSubscribersData = useQuery(api.approvals.getActiveTelegramSubscribers)
 
-  // Auto-ensure Telegram Webhook is active for real-time approvals
+  // ─── Enterprise Settings (Persisted per-organization) ───
+  const DEFAULT_ENTERPRISE_SETTINGS = {
+    commissionsEnabled: true,
+    requireApprovalForTransfers: false,
+    requireApprovalForPurchases: false,
+    defaultLowStockThreshold: 5,
+    receiptFooterNote: 'Thank you for your business!',
+    notifyOnItemEdited: true,
+    notifyOnApprovalRequest: true,
+    notifyOnLowStock: true,
+    notifyOnSaleRecorded: false,
+  }
+
+  const [enterpriseSettings, setEnterpriseSettings] = useState(DEFAULT_ENTERPRISE_SETTINGS)
+
   useEffect(() => {
-    ensureTelegramWebhookAction({}).catch(() => {})
-  }, [ensureTelegramWebhookAction])
+    try {
+      const key = `omestock_enterprise_settings_${clientId || 'default'}`
+      const saved = localStorage.getItem(key)
+      if (saved) {
+        setEnterpriseSettings({ ...DEFAULT_ENTERPRISE_SETTINGS, ...JSON.parse(saved) })
+      } else {
+        setEnterpriseSettings(DEFAULT_ENTERPRISE_SETTINGS)
+      }
+    } catch {
+      setEnterpriseSettings(DEFAULT_ENTERPRISE_SETTINGS)
+    }
+  }, [clientId])
+
+  const updateEnterpriseSettings = (patch) => {
+    setEnterpriseSettings((prev) => {
+      const next = { ...prev, ...patch }
+      try {
+        const key = `omestock_enterprise_settings_${clientId || 'default'}`
+        localStorage.setItem(key, JSON.stringify(next))
+      } catch (e) {
+        console.warn('Failed to persist enterprise settings:', e)
+      }
+      return next
+    })
+  }
+
+  const commissionsEnabled = enterpriseSettings.commissionsEnabled !== false
+
+  // Resilient Telegram subscribers loader that won't crash if functions aren't deployed to Convex cloud yet
+  const convex = useConvex()
+  const [telegramSubscribersData, setTelegramSubscribersData] = useState([])
+
+  useEffect(() => {
+    let isMounted = true
+    if (clientId && convex && api.approvals?.getActiveTelegramSubscribers) {
+      convex
+        .query(api.approvals.getActiveTelegramSubscribers)
+        .then((data) => {
+          if (isMounted && Array.isArray(data)) {
+            setTelegramSubscribersData(data)
+          }
+        })
+        .catch((err) => {
+          console.warn('Telegram subscribers not active on Convex deployment yet:', err?.message || err)
+        })
+    }
+    return () => {
+      isMounted = false
+    }
+  }, [convex, clientId])
+
+  // Auto-ensure Telegram Webhook is active for real-time approvals (only when logged in)
+  useEffect(() => {
+    if (clientId) {
+      ensureTelegramWebhookAction({}).catch(() => {})
+    }
+  }, [clientId, ensureTelegramWebhookAction])
 
   // Auto-normalize location names (e.g. Central Distribution Hub -> Warehouse, Retail Store #1 -> Store 1)
   useEffect(() => {
@@ -337,6 +437,7 @@ export function TenantProvider({ children }) {
         storeName: s.storeName || 'Main Store',
         customerName: s.customerName || 'Walk-in Customer',
         customerPhone: s.customerPhone || '',
+        customerTin: s.customerTin || '',
         timestamp: s.createdAt,
       }
     })
@@ -447,9 +548,8 @@ export function TenantProvider({ children }) {
         category: productData.category?.trim() || 'General',
         unit: productData.unit?.trim() || 'Piece',
         sellingPrice: parseFloat(productData.sellingPrice) || 0,
-        sellingPriceRange: productData.sellingPriceRange?.trim() || undefined,
-        minSellingPrice: productData.minSellingPrice !== undefined ? parseFloat(productData.minSellingPrice) : undefined,
-        maxSellingPrice: productData.maxSellingPrice !== undefined ? parseFloat(productData.maxSellingPrice) : undefined,
+        minSellingPrice: undefined,
+        maxSellingPrice: undefined,
         costPrice: parseFloat(productData.costPrice) || 0,
         defaultCommissionRate:
           productData.defaultCommissionRate !== undefined && productData.defaultCommissionRate !== ''
@@ -512,9 +612,9 @@ export function TenantProvider({ children }) {
         category: updates.category,
         unit: updates.unit,
         sellingPrice: updates.sellingPrice !== undefined && updates.sellingPrice !== '' ? parseFloat(updates.sellingPrice) : undefined,
-        sellingPriceRange: updates.sellingPriceRange !== undefined ? updates.sellingPriceRange : undefined,
-        minSellingPrice: updates.minSellingPrice !== undefined && updates.minSellingPrice !== '' ? parseFloat(updates.minSellingPrice) : undefined,
-        maxSellingPrice: updates.maxSellingPrice !== undefined && updates.maxSellingPrice !== '' ? parseFloat(updates.maxSellingPrice) : undefined,
+        sellingPriceRange: undefined,
+        minSellingPrice: undefined,
+        maxSellingPrice: undefined,
         costPrice: updates.costPrice !== undefined && updates.costPrice !== '' ? parseFloat(updates.costPrice) : undefined,
         defaultCommissionRate:
           updates.defaultCommissionRate !== undefined && updates.defaultCommissionRate !== '' ? parseFloat(updates.defaultCommissionRate) : undefined,
@@ -585,20 +685,24 @@ export function TenantProvider({ children }) {
         const locName = locationStockUpdate?.locationName || undefined
 
         let actionDispatched = false
-        try {
-          const res = await dispatchItemEditedNotificationAction({
-            productName: prodName,
-            category: targetCategory || undefined,
-            locationName: locName,
-            editedByName: editorName,
-            editedByRole: editorRole,
-            changesSummary: changes.join('\n'),
-          })
-          if (res && res.success) {
-            actionDispatched = true
+        if (enterpriseSettings.notifyOnItemEdited !== false) {
+          try {
+            const res = await dispatchItemEditedNotificationAction({
+              productName: prodName,
+              category: targetCategory || undefined,
+              locationName: locName,
+              editedByName: editorName,
+              editedByRole: editorRole,
+              changesSummary: changes.join('\n'),
+            })
+            if (res && res.success) {
+              actionDispatched = true
+            }
+          } catch (actionErr) {
+            console.warn('Convex item edited notification action warning:', actionErr)
           }
-        } catch (actionErr) {
-          console.warn('Convex item edited notification action warning:', actionErr)
+        } else {
+          actionDispatched = true
         }
 
         // Direct fetch backup to guarantee delivery to all owners
@@ -873,6 +977,27 @@ export function TenantProvider({ children }) {
         }
       })
 
+      // If transfer approvals are turned OFF in Settings, execute the transfer directly (no Telegram/approval queue)
+      if (!enterpriseSettings?.requireApprovalForTransfers) {
+        for (const it of formattedItems) {
+          await transferStockMutation({
+            clientId,
+            productId: it.productId,
+            fromLocationType: isFromWarehouse ? 'warehouse' : 'store',
+            fromLocationId: effectiveFromId,
+            toLocationType: isToWarehouse ? 'warehouse' : 'store',
+            toLocationId: effectiveToId,
+            quantity: it.quantity,
+          })
+        }
+        await logAuditAction({
+          action: 'STOCK_TRANSFERRED',
+          description: `Transferred ${formattedItems.map((it) => `${it.quantity}x ${it.productName}`).join(', ')} from ${effectiveSourceName} to ${effectiveDestName}`,
+          target: effectiveDestName,
+        })
+        return { autoApproved: true }
+      }
+
       const requestId = await createApprovalRequestMutation({
         clientId,
         type: 'transfer',
@@ -938,7 +1063,10 @@ export function TenantProvider({ children }) {
 
       const formattedItems = (items || []).map((it) => {
         const prod = products.find((p) => p.id === it.productId)
-        const cost = parseFloat(it.costPerUnit) || parseFloat(it.costPrice) || prod?.costPrice || 0
+        const cost =
+          it.costPerUnit !== undefined && it.costPerUnit !== ''
+            ? parseFloat(it.costPerUnit) || 0
+            : parseFloat(it.costPrice) || 0
         const itemCode = it.productCode || it.code || prod?.code || ''
         const itemCategory = it.category || prod?.category || targetCategory || 'General'
         return {
@@ -964,6 +1092,62 @@ export function TenantProvider({ children }) {
         (destinationLocationType === 'warehouse'
           ? warehouses.find((w) => w.id === effectiveDestId)?.name || 'Warehouse'
           : stores.find((s) => s.id === effectiveDestId)?.name || 'Store')
+
+      // If purchase approvals are turned OFF in Settings, apply stock directly (no Telegram/approval queue)
+      if (!enterpriseSettings?.requireApprovalForPurchases) {
+        const resolvedItems = []
+        for (const it of formattedItems) {
+          let prodId = it.productId
+          const isNew = prodId === 'new_item' || Boolean(isNewItem)
+          if (isNew) {
+            const newProd = await createProductMutation({
+              clientId,
+              name: it.productName,
+              code: it.productCode || undefined,
+              category: it.category || 'General',
+              unit: it.unit || 'Piece',
+              sellingPrice: it.sellingPrice || 0,
+              costPrice: it.costPerUnit || 0,
+              minStockThreshold: it.minStockThreshold || 3,
+              initialQuantity: 0,
+            })
+            prodId = newProd?._id || prodId
+          }
+          resolvedItems.push({
+            productId: prodId,
+            productName: it.productName,
+            quantity: it.quantity,
+            costPerUnit: it.costPerUnit || 0,
+          })
+        }
+
+        if (destinationLocationType === 'warehouse') {
+          await recordWarehouseInboundMutation({
+            warehouseId: effectiveDestId,
+            items: resolvedItems,
+            paymentMethod: paymentMethod || 'Cash',
+            bankProvider: bankProvider || undefined,
+            supplierName: supplierName || undefined,
+            recordedBy: currentUser?.name || currentUser?.email || 'Staff',
+          })
+        } else {
+          await recordDirectPurchaseMutation({
+            storeId: effectiveDestId,
+            items: resolvedItems,
+            paymentMethod: paymentMethod || 'Cash',
+            bankProvider: bankProvider || undefined,
+            supplierName: supplierName || undefined,
+            recordedBy: currentUser?.name || currentUser?.email || 'Staff',
+          })
+        }
+
+        await logAuditAction({
+          action: 'DIRECT_PURCHASE_RECORDED',
+          description: `Stocked in ${resolvedItems.map((it) => `${it.quantity}x ${it.productName}`).join(', ')} to ${effectiveDestName}`,
+          target: effectiveDestName,
+        })
+        return { autoApproved: true }
+      }
 
       const requestId = await createApprovalRequestMutation({
         clientId,
@@ -1079,7 +1263,9 @@ export function TenantProvider({ children }) {
         commissionAmount: it.commissionAmount || 0,
       }))
 
-      const commission = items.reduce((sum, it) => sum + (it.commissionAmount || 0), 0)
+      const commission = commissionsEnabled
+        ? items.reduce((sum, it) => sum + (it.commissionAmount || 0), 0)
+        : 0
 
       const saleMutationArgs = {
         clientId,
@@ -1097,6 +1283,7 @@ export function TenantProvider({ children }) {
       if (saleData.bankRef) saleMutationArgs.bankRef = saleData.bankRef
       if (saleData.customerName) saleMutationArgs.customerName = saleData.customerName
       if (saleData.customerPhone) saleMutationArgs.customerPhone = saleData.customerPhone
+      if (saleData.customerTin) saleMutationArgs.customerTin = saleData.customerTin
 
       const created = await recordSaleMutation(saleMutationArgs)
 
@@ -1437,22 +1624,35 @@ export function TenantProvider({ children }) {
       })
     }
 
-    // 2. Approved direct purchase requests from approval history (if not duplicate)
+    // 2. Legacy approved direct purchase requests (skip if already recorded in restocksData)
     if (Array.isArray(approvalHistoryData)) {
       approvalHistoryData
         .filter((a) => a.type === 'direct_purchase' && (a.status === 'approved' || a.status === 'completed'))
         .forEach((a) => {
           const id = `req_${a._id}`
-          if (!seenIds.has(id)) {
-            seenIds.add(id)
-            const totalUnits = (a.items || []).reduce((s, it) => s + (Number(it.quantity) || 0), 0)
-            const totalCost = (a.items || []).reduce(
-              (s, it) => s + (Number(it.quantity) || 0) * (Number(it.costPerUnit) || 0),
-              0
-            )
-            const d = a.reviewedAt || a.createdAt
-            const dateStr = d ? d.split('T')[0] : ''
-            list.push({
+          if (seenIds.has(id)) return
+
+          const totalUnits = (a.items || []).reduce((s, it) => s + (Number(it.quantity) || 0), 0)
+          const d = a.reviewedAt || a.createdAt
+          const dateStr = d ? d.split('T')[0] : ''
+          const approvalTime = d ? new Date(d).getTime() : 0
+
+          // Deduplicate against restocksData inserted by approveRequest
+          const alreadyInRestocks = (restocksData || []).some((r) => {
+            if (r.destinationId !== a.destinationLocationId) return false
+            if (Number(r.totalUnits) !== totalUnits) return false
+            const rTime = r.createdAt ? new Date(r.createdAt).getTime() : 0
+            if (approvalTime && rTime && Math.abs(rTime - approvalTime) < 15000) return true
+            return r.date === dateStr && (r.items?.[0]?.productName === a.items?.[0]?.productName)
+          })
+          if (alreadyInRestocks) return
+
+          seenIds.add(id)
+          const totalCost = (a.items || []).reduce(
+            (s, it) => s + (Number(it.quantity) || 0) * (Number(it.costPerUnit) || 0),
+            0
+          )
+          list.push({
               id,
               _id: a._id,
               clientId: a.clientId,
@@ -1479,7 +1679,6 @@ export function TenantProvider({ children }) {
               createdAt: a.createdAt,
               source: 'approval',
             })
-          }
         })
     }
 
@@ -1538,6 +1737,31 @@ export function TenantProvider({ children }) {
       console.error('deleteRestock failed:', err)
       throw err
     }
+  }
+
+  const stockBatches = useMemo(() => {
+    return (batchesData || []).map((b) => ({ ...b, id: b._id }))
+  }, [batchesData])
+
+  const pendingCostBatches = useMemo(() => {
+    return stockBatches.filter((b) => b.costStatus === 'pending_cost')
+  }, [stockBatches])
+
+  const updateBatchPrices = async (updates = []) => {
+    if (!clientId) throw new Error('No active client selected')
+    return await updateBatchPricesMutation({
+      clientId,
+      updates,
+      updatedBy: currentUser?.name || currentUser?.email || 'Store Owner',
+    })
+  }
+
+  const seedInitialBatches = async () => {
+    if (!clientId) throw new Error('No active client selected')
+    return await seedInitialBatchesMutation({
+      clientId,
+      recordedBy: currentUser?.name || currentUser?.email || 'Store Owner',
+    })
   }
 
   // ─── Staff & Business Actions ────────────────────────────────────────────
@@ -1643,6 +1867,7 @@ export function TenantProvider({ children }) {
       })
     } catch (err) {
       console.error('updateBusinessName failed:', err)
+      throw err
     }
   }
 
@@ -1834,6 +2059,10 @@ export function TenantProvider({ children }) {
         switchUser,
         verifyPasscode,
         lockSession,
+        // Enterprise Settings & Feature Toggles
+        enterpriseSettings,
+        commissionsEnabled,
+        updateEnterpriseSettings,
         // Staff Commission Tracking & Settlement
         commissionSettlements,
         getStaffCommissionStats,
@@ -1847,6 +2076,12 @@ export function TenantProvider({ children }) {
         restocks,
         recordRestock,
         deleteRestock,
+        // FIFO Stock Batches & Batch Pricing
+        stockBatches,
+        pendingCostBatches,
+        batchesBackendReady,
+        updateBatchPrices,
+        seedInitialBatches,
         // Telegram Bot Real-time Sync
         telegramSubscribers: telegramSubscribersData || [],
         ensureTelegramWebhook: () => ensureTelegramWebhookAction({}),
@@ -1856,6 +2091,11 @@ export function TenantProvider({ children }) {
         clearActiveOrganization: () => {},
       }}
     >
+      {clientId && (
+        <BatchesErrorBoundary onUnavailable={() => setBatchesBackendReady(false)}>
+          <BatchesSubscriber clientId={clientId} onData={setBatchesData} />
+        </BatchesErrorBoundary>
+      )}
       {children}
     </TenantContext.Provider>
   )

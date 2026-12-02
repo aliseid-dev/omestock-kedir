@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
-// https://vite.dev/config/
+// https://vite.dev/config/ (Tailwind semantic tokens enabled)
 export default defineConfig({
   plugins: [react()],
   resolve: {

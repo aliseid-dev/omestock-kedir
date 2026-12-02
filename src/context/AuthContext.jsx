@@ -1,6 +1,6 @@
 import React, { createContext, useContext } from 'react'
 import { useUser, useClerk } from '@clerk/clerk-react'
-import { useQuery } from 'convex/react'
+import { useQuery, useMutation } from 'convex/react'
 import { api } from '../../convex/_generated/api'
 
 export const AuthContext = createContext(null)
@@ -17,7 +17,9 @@ export const getAvatar = (name = '', email = '') => {
 
 export function AuthProvider({ children }) {
   const { isLoaded: clerkLoaded, isSignedIn, user: clerkUser } = useUser()
-  const { signOut } = useClerk()
+  const { signOut, openUserProfile } = useClerk()
+  const updateMyProfileMutation = useMutation(api.users.updateMyProfile)
+  const updateStaffMemberMutation = useMutation(api.users.updateStaffMember)
 
   // Query linked Convex user profile by Clerk user ID
   const convexUser = useQuery(
@@ -84,6 +86,41 @@ export function AuthProvider({ children }) {
     }
   }
 
+  const updateUserProfile = async (newName) => {
+    const trimmed = (newName || '').trim()
+    if (!trimmed) throw new Error('Display name cannot be blank.')
+    if (!clerkUser?.id) throw new Error('No active user session.')
+
+    // 1. Update Clerk profile name if supported
+    try {
+      const parts = trimmed.split(/\s+/)
+      const firstName = parts[0] || trimmed
+      const lastName = parts.slice(1).join(' ')
+      await clerkUser.update({ firstName, lastName })
+    } catch (e) {
+      console.warn('Clerk profile update skipped/failed:', e)
+    }
+
+    // 2. Update Convex user record (with fallback to updateStaffMember if updateMyProfile isn't deployed yet)
+    try {
+      await updateMyProfileMutation({
+        userId: clerkUser.id,
+        name: trimmed,
+      })
+    } catch (err) {
+      if (convexUser?._id) {
+        await updateStaffMemberMutation({
+          staffId: convexUser._id,
+          name: trimmed,
+          role: convexUser.role || 'salesperson',
+          status: convexUser.status || 'approved',
+        })
+      } else {
+        throw err
+      }
+    }
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -99,6 +136,8 @@ export function AuthProvider({ children }) {
         isApproved,
         permissions,
         signOutUser,
+        updateUserProfile,
+        openUserProfile,
         getAvatar,
       }}
     >
